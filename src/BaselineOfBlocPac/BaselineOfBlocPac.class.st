@@ -11,8 +11,6 @@ BaselineOfBlocPac >> baseline: spec [
 		spec 
 			baseline: 'Bloc' with: [
 				spec repository: 'github://feenkcom/Bloc:main/src' ];
-			baseline: 'Beacon' with: [
-				spec repository: 'github://feenkcom/beacon-st:main/src' ];
 			baseline: 'SpartaSkia' with: [
 				spec repository: 'github://feenkcom/Sparta:main/src' ];
 			baseline: 'XMLParserForGlamorousToolkit' with: [
@@ -47,7 +45,7 @@ BaselineOfBlocPac >> baseline: spec [
 			package: #'BlocPac-Infinite-Layouts' with: [
 				spec requires: #('Bloc' #'BlocPac-Infinite' ). ];
 			package: #'BlocPac-Imager' with: [
-				spec requires: #('Bloc' 'Beacon' 'SpartaSkia') ];
+				spec requires: #('Bloc' 'SpartaSkia' #'BlocPac-ErrorHandling') ];
 			package: #'BlocPac-Examples' with: [
 				spec requires: #('BlocPac-ElementQuery') ] ].
 
