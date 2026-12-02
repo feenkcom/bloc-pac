@@ -10,13 +10,10 @@ BaselineOfBlocPac >> baseline: spec [
 	spec for: #'common' do: [
 		spec
 			baseline: 'Bloc' with: [
-				spec repository: 'github://feenkcom/Bloc:v0.9.144/src' ].
-		spec
-			baseline: 'Beacon' with: [
-				spec repository: 'github://feenkcom/pharo-beacon:v0.5.128/src' ].
+				spec repository: 'github://feenkcom/Bloc:v0.9.145/src' ].
 		spec
 			baseline: 'SpartaSkia' with: [
-				spec repository: 'github://feenkcom/Sparta:v0.8.248/src' ].
+				spec repository: 'github://feenkcom/Sparta:v0.8.249/src' ].
 		spec
 			baseline: 'XMLParserForGlamorousToolkit' with: [
 				spec repository: 'github://feenkcom/XML-XMLParser:v0.6.4/src' ].
@@ -50,7 +47,7 @@ BaselineOfBlocPac >> baseline: spec [
 		spec package: 'BlocPac-Infinite-Layouts' with: [
 			spec requires: #(#Bloc #'BlocPac-Infinite') ].
 		spec package: 'BlocPac-Imager' with: [
-			spec requires: #(#Bloc #Beacon #SpartaSkia) ].
+			spec requires: #(#Bloc #SpartaSkia #'BlocPac-ErrorHandling') ].
 		spec package: 'BlocPac-Examples' with: [
 			spec requires: #(#'BlocPac-ElementQuery') ].
 	]
