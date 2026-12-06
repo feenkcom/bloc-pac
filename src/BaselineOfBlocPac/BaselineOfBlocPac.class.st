@@ -10,10 +10,10 @@ BaselineOfBlocPac >> baseline: spec [
 	spec for: #'common' do: [
 		spec
 			baseline: 'Bloc' with: [
-				spec repository: 'github://feenkcom/Bloc:v0.9.148/src' ].
+				spec repository: 'github://feenkcom/Bloc:v0.9.149/src' ].
 		spec
 			baseline: 'SpartaSkia' with: [
-				spec repository: 'github://feenkcom/Sparta:v0.8.250/src' ].
+				spec repository: 'github://feenkcom/Sparta:v0.8.251/src' ].
 		spec
 			baseline: 'XMLParserForGlamorousToolkit' with: [
 				spec repository: 'github://feenkcom/XML-XMLParser:v0.6.5/src' ].
