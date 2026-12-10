@@ -2,6 +2,6 @@
 	"repositories" : {
 		"github://feenkcom/Sparta/src" : "v0.8.251",
 		"github://feenkcom/XML-XMLParser/src" : "v0.6.5",
-		"github://feenkcom/Bloc/src" : "v0.9.152"
+		"github://feenkcom/Bloc/src" : "v0.9.153"
 	}
 }
