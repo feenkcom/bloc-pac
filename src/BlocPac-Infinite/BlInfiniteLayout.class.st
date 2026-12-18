@@ -1233,7 +1233,7 @@ BlInfiniteLayout >> requestedSimpleAnimations: aBoolean [
 BlInfiniteLayout >> revealPosition: aPosition smooth: shouldAnimate [
 	self
 		scrollToPosition: aPosition
-		snap: BlInfiniteSnapState any
+		snap: BlInfiniteSnapStrategy any
 		smooth: shouldAnimate
 ]
 
@@ -1295,7 +1295,7 @@ BlInfiniteLayout >> scrollToPosition: aPositionInDataSource [
 ]
 
 { #category : #scrolling }
-BlInfiniteLayout >> scrollToPosition: aPosition snap: aSnapState smooth: shouldAnimate [
+BlInfiniteLayout >> scrollToPosition: aPosition snap: aSnapStrategy smooth: shouldAnimate [
 	self subclassResponsibility
 ]
 

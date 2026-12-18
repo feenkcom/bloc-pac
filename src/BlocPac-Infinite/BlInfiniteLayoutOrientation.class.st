@@ -67,8 +67,8 @@ BlInfiniteLayoutOrientation >> decoratedStartInParent: anElement [
 ]
 
 { #category : #geometry }
-BlInfiniteLayoutOrientation >> deltaToSnap: anElement using: aSnapState [
-	^ aSnapState
+BlInfiniteLayoutOrientation >> deltaToSnap: anElement using: aSnapStrategy [
+	^ aSnapStrategy
 		deltaFor: (self decoratedStart: anElement) @ (self decoratedEnd: anElement)
 		in: self startWithPadding @ self endWithPadding
 ]

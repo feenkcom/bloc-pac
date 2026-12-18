@@ -1,15 +1,15 @@
 Class {
-	#name : #BlInfiniteSnapStateExamples,
+	#name : #BlInfiniteSnapStrategyExamples,
 	#superclass : #Object,
 	#category : #'BlocPac-Infinite-Examples'
 }
 
 { #category : #examples }
-BlInfiniteSnapStateExamples >> snapToAnyPrefersLeadingEdgeForOversizedTarget [
+BlInfiniteSnapStrategyExamples >> snapToAnyPrefersLeadingEdgeForOversizedTarget [
 	<gtExample>
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	| aState aViewport |
-	aState := BlInfiniteSnapState any.
+	aState := BlInfiniteSnapStrategy any.
 	aViewport := 20 @ 120.
 	self assert: (aState deltaFor: -10 @ 125 in: aViewport) equals: 30.
 	self assert: (aState deltaFor: 25 @ 135 in: aViewport) equals: -15.
@@ -17,11 +17,11 @@ BlInfiniteSnapStateExamples >> snapToAnyPrefersLeadingEdgeForOversizedTarget [
 ]
 
 { #category : #examples }
-BlInfiniteSnapStateExamples >> snapToAnyRevealsClippedTargets [
+BlInfiniteSnapStrategyExamples >> snapToAnyRevealsClippedTargets [
 	<gtExample>
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	| aState aViewport |
-	aState := BlInfiniteSnapState any.
+	aState := BlInfiniteSnapStrategy any.
 	aViewport := 20 @ 120.
 	self assert: (aState deltaFor: 35 @ 55 in: aViewport) equals: 0.
 	self assert: (aState deltaFor: 20 @ 120 in: aViewport) equals: 0.
@@ -33,11 +33,11 @@ BlInfiniteSnapStateExamples >> snapToAnyRevealsClippedTargets [
 ]
 
 { #category : #examples }
-BlInfiniteSnapStateExamples >> snapToCenterAlignsMidpoints [
+BlInfiniteSnapStrategyExamples >> snapToCenterAlignsMidpoints [
 	<gtExample>
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	| aState aViewport |
-	aState := BlInfiniteSnapState center.
+	aState := BlInfiniteSnapStrategy center.
 	aViewport := 20 @ 121.
 	self assert: (aState deltaFor: 35 @ 55 in: aViewport) equals: 25.5.
 	self assert: (aState deltaFor: 95 @ 116 in: aViewport) equals: -35.
@@ -46,11 +46,11 @@ BlInfiniteSnapStateExamples >> snapToCenterAlignsMidpoints [
 ]
 
 { #category : #examples }
-BlInfiniteSnapStateExamples >> snapToEndAlignsTrailingEdge [
+BlInfiniteSnapStrategyExamples >> snapToEndAlignsTrailingEdge [
 	<gtExample>
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	| aState aViewport |
-	aState := BlInfiniteSnapState end.
+	aState := BlInfiniteSnapStrategy end.
 	aViewport := 20 @ 120.
 	self assert: (aState deltaFor: 35 @ 55 in: aViewport) equals: 65.
 	self assert: (aState deltaFor: 105 @ 135 in: aViewport) equals: -15.
@@ -59,11 +59,11 @@ BlInfiniteSnapStateExamples >> snapToEndAlignsTrailingEdge [
 ]
 
 { #category : #examples }
-BlInfiniteSnapStateExamples >> snapToStartAlignsLeadingEdge [
+BlInfiniteSnapStrategyExamples >> snapToStartAlignsLeadingEdge [
 	<gtExample>
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	| aState aViewport |
-	aState := BlInfiniteSnapState start.
+	aState := BlInfiniteSnapStrategy start.
 	aViewport := 20 @ 120.
 	self assert: (aState deltaFor: 5 @ 40 in: aViewport) equals: 15.
 	self assert: (aState deltaFor: 35 @ 55 in: aViewport) equals: -15.

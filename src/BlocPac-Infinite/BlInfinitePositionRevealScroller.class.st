@@ -3,7 +3,7 @@ Class {
 	#superclass : #BlInfiniteLinearSmoothScroller,
 	#instVars : [
 		'isRevealing',
-		'snapState'
+		'snapStrategy'
 	],
 	#category : #'BlocPac-Infinite-Scroller'
 }
@@ -46,7 +46,7 @@ BlInfinitePositionRevealScroller >> onTargetFound: anElement action: aScrollingA
 	anOrientation := self layout orientation.
 	aDelta := (anOrientation
 			deltaToSnap: anElement
-			using: (snapState ifNil: [ BlInfiniteSnapState any ])) negated.
+			using: (snapStrategy ifNil: [ BlInfiniteSnapStrategy any ])) negated.
 	aDelta isZero ifTrue: [ ^ infiniteElement stopScroll ].
 
 	isRevealing := true.
@@ -62,8 +62,8 @@ BlInfinitePositionRevealScroller >> onTargetFound: anElement action: aScrollingA
 ]
 
 { #category : #accessing }
-BlInfinitePositionRevealScroller >> snapState: aSnapState [
-	snapState := aSnapState
+BlInfinitePositionRevealScroller >> snapStrategy: aSnapStrategy [
+	snapStrategy := aSnapStrategy
 ]
 
 { #category : #scrolling }

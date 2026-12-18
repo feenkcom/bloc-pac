@@ -1743,7 +1743,7 @@ BlInfiniteElement >> resumeRequestLayout: shouldPerformLayout [
 BlInfiniteElement >> revealPosition: aPosition smooth: shouldAnimate [
 	self
 		scrollToPosition: aPosition
-		snap: BlInfiniteSnapState any
+		snap: BlInfiniteSnapStrategy any
 		smooth: shouldAnimate
 ]
 
@@ -1909,7 +1909,7 @@ BlInfiniteElement >> scrollToPosition: aPosition offset: anOffset [
 ]
 
 { #category : #scrolling }
-BlInfiniteElement >> scrollToPosition: aPosition snap: aSnapState smooth: shouldAnimate [
+BlInfiniteElement >> scrollToPosition: aPosition snap: aSnapStrategy smooth: shouldAnimate [
 	(self isLayoutFrozen or: [ dataSource isNil ]) ifTrue: [ ^ self ].
 	(aPosition between: 1 and: dataSource itemCount) ifFalse: [ ^ self ].
 
@@ -1917,7 +1917,7 @@ BlInfiniteElement >> scrollToPosition: aPosition snap: aSnapState smooth: should
 	self stopScroll.
 	self layout
 		scrollToPosition: aPosition
-		snap: aSnapState
+		snap: aSnapStrategy
 		smooth: shouldAnimate.
 	shouldAnimate ifFalse: [ self awakenScrollBars ]
 ]

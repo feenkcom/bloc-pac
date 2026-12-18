@@ -12,7 +12,7 @@ Class {
 		'pendingScrollPosition',
 		'pendingScrollPositionOffset',
 		'anchorInfo',
-		'pendingSnapState'
+		'pendingSnapStrategy'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -34,14 +34,15 @@ BlInfiniteLinearLayout class >> vertical [
 
 { #category : #private }
 BlInfiniteLinearLayout >> alignPendingScrollIn: anOffsetSpace [
-	| aSnapState anElement anOrientation aDelta |
-	aSnapState := self pendingSnapState.
-	(aSnapState isNone or: [ self state isPreLayout ]) ifTrue: [ ^ anOffsetSpace ].
+	| aSnapStrategy anElement anOrientation aDelta |
+	aSnapStrategy := self pendingSnapStrategy.
+	(aSnapStrategy isNone or: [ self state isPreLayout ])
+		ifTrue: [ ^ anOffsetSpace ].
 	anElement := self childAtPosition: pendingScrollPosition.
 	anElement ifNil: [ ^ anOffsetSpace ].
 
 	anOrientation := self orientation.
-	aDelta := anOrientation deltaToSnap: anElement using: aSnapState.
+	aDelta := anOrientation deltaToSnap: anElement using: aSnapStrategy.
 	(self scrollBy: aDelta negated) isZero ifTrue: [ ^ anOffsetSpace ].
 
 	^ (anOrientation decoratedStart: self childClosestToStart)
@@ -76,7 +77,7 @@ BlInfiniteLinearLayout >> canScrollVertically [
 
 { #category : #scrolling }
 BlInfiniteLinearLayout >> cancelPositionReveal [
-	self pendingSnapState isNone ifFalse: [ self clearPendingScrollPosition ].
+	self pendingSnapStrategy isNone ifFalse: [ self clearPendingScrollPosition ].
 	super cancelPositionReveal
 ]
 
@@ -129,7 +130,7 @@ BlInfiniteLinearLayout >> childClosestToStart [
 BlInfiniteLinearLayout >> clearPendingScrollPosition [
 	pendingScrollPosition := NoPosition.
 	pendingScrollPositionOffset := self class invalidOffset.
-	pendingSnapState := BlInfiniteSnapState none
+	pendingSnapStrategy := BlInfiniteSnapStrategy none
 ]
 
 { #category : #layout }
@@ -1089,8 +1090,8 @@ BlInfiniteLinearLayout >> orientation: anInfiniteLayoutOrientation [
 ]
 
 { #category : #accessing }
-BlInfiniteLinearLayout >> pendingSnapState [
-	^ pendingSnapState ifNil: [ pendingSnapState := BlInfiniteSnapState none ]
+BlInfiniteLinearLayout >> pendingSnapStrategy [
+	^ pendingSnapStrategy ifNil: [ pendingSnapStrategy := BlInfiniteSnapStrategy none ]
 ]
 
 { #category : #'private - layout anchor' }
@@ -1366,7 +1367,7 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource [
 	"Scroll the InfiniteELement to make the datasource position visible.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
 
-	pendingSnapState := BlInfiniteSnapState none.
+	pendingSnapStrategy := BlInfiniteSnapStrategy none.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := self class invalidOffset.
 
@@ -1381,7 +1382,7 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource offset: anOffs
 	bottom is 20 pixels above the InfiniteElement's bottom.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
 
-	pendingSnapState := BlInfiniteSnapState none.
+	pendingSnapStrategy := BlInfiniteSnapStrategy none.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := anOffset.
 
@@ -1389,17 +1390,17 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource offset: anOffs
 ]
 
 { #category : #scrolling }
-BlInfiniteLinearLayout >> scrollToPosition: aPosition snap: aSnapState smooth: shouldAnimate [
+BlInfiniteLinearLayout >> scrollToPosition: aPosition snap: aSnapStrategy smooth: shouldAnimate [
 	(shouldAnimate and: [ self hasChildren ])
 		ifTrue: [ ^ self
 				startSmoothScroll: (BlInfinitePositionRevealScroller new
 						targetPosition: aPosition;
-						snapState: aSnapState;
+						snapStrategy: aSnapStrategy;
 						yourself) ].
 
 	pendingScrollPosition := aPosition.
 	pendingScrollPositionOffset := self class invalidOffset.
-	pendingSnapState := aSnapState.
+	pendingSnapStrategy := aSnapStrategy.
 	self requestLayout
 ]
 

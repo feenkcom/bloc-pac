@@ -15,7 +15,7 @@ Class {
 }
 
 { #category : #physics }
-BlInfiniteLinearSmoothScroller >> calculateDeltaXToMakeVisible: anElement snap: aSnapState [
+BlInfiniteLinearSmoothScroller >> calculateDeltaXToMakeVisible: anElement snap: aSnapStrategy [
 	"Calculates the horizontal scroll amount necessary to make the given element fully visible"
 
 	<return: #Number>
@@ -30,11 +30,11 @@ BlInfiniteLinearSmoothScroller >> calculateDeltaXToMakeVisible: anElement snap: 
 	aStart := aLayout paddingLeft.
 	anEnd := aLayout width - aLayout paddingRight.
 
-	^ aSnapState deltaFor: aLeft @ aRight in: aStart @ anEnd
+	^ aSnapStrategy deltaFor: aLeft @ aRight in: aStart @ anEnd
 ]
 
 { #category : #physics }
-BlInfiniteLinearSmoothScroller >> calculateDeltaYToMakeVisible: anElement snap: aSnapState [
+BlInfiniteLinearSmoothScroller >> calculateDeltaYToMakeVisible: anElement snap: aSnapStrategy [
 	"Calculates the vertical scroll amount necessary to make the given element fully visible"
 
 	<return: #Number>
@@ -49,7 +49,7 @@ BlInfiniteLinearSmoothScroller >> calculateDeltaYToMakeVisible: anElement snap: 
 	aStart := aLayout paddingTop.
 	anEnd := aLayout height - aLayout paddingBottom.
 
-	^ aSnapState deltaFor: aTop @ aBottom in: aStart @ anEnd
+	^ aSnapStrategy deltaFor: aTop @ aBottom in: aStart @ anEnd
 ]
 
 { #category : #physics }
@@ -138,12 +138,12 @@ BlInfiniteLinearSmoothScroller >> horizontalSnapPreference [
 	"When scrolling towards a child element, I define whether we should
 	align the left or the right edge of the child with the parent InfiniteElement"
 
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	^ (self hasTargetVector not or: [ self targetVector x isZero ])
-		ifTrue: [ BlInfiniteSnapState any ]
+		ifTrue: [ BlInfiniteSnapStrategy any ]
 		ifFalse: [ self targetVector x > 0
-				ifTrue: [ BlInfiniteSnapState end ]
-				ifFalse: [ BlInfiniteSnapState start ] ]
+				ifTrue: [ BlInfiniteSnapStrategy end ]
+				ifFalse: [ BlInfiniteSnapStrategy start ] ]
 ]
 
 { #category : #initialization }
@@ -270,10 +270,10 @@ BlInfiniteLinearSmoothScroller >> verticalSnapPreference [
 	"When scrolling towards a child element, I define whether we should
 	align the top or the bottom edge of the child with the parent InfiniteElement"
 
-	<return: #BlInfiniteSnapState>
+	<return: #BlInfiniteSnapStrategy>
 	^ (self hasTargetVector not or: [ self targetVector y isZero ])
-		ifTrue: [ BlInfiniteSnapState any ]
+		ifTrue: [ BlInfiniteSnapStrategy any ]
 		ifFalse: [ self targetVector y > 0
-				ifTrue: [ BlInfiniteSnapState end ]
-				ifFalse: [ BlInfiniteSnapState start ] ]
+				ifTrue: [ BlInfiniteSnapStrategy end ]
+				ifFalse: [ BlInfiniteSnapStrategy start ] ]
 ]
