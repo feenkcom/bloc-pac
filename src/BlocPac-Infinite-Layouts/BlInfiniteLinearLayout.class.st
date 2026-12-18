@@ -12,7 +12,8 @@ Class {
 		'pendingScrollPosition',
 		'pendingScrollPositionOffset',
 		'anchorInfo',
-		'pendingSnapStrategy'
+		'pendingSnapStrategy',
+		'allowEndGap'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -47,6 +48,19 @@ BlInfiniteLinearLayout >> alignPendingScrollIn: anOffsetSpace [
 
 	^ (anOrientation decoratedStart: self childClosestToStart)
 		@ (anOrientation decoratedEnd: self childClosestToEnd)
+]
+
+{ #category : #accessing }
+BlInfiniteLinearLayout >> allowEndGap: aBoolean [
+	self assertNotInLayoutOrScroll.
+	self allowsEndGap = aBoolean ifTrue: [ ^ self ].
+	allowEndGap := aBoolean.
+	self requestLayout
+]
+
+{ #category : #testing }
+BlInfiniteLinearLayout >> allowsEndGap [
+	^ allowEndGap == true
 ]
 
 { #category : #orientation }
@@ -568,30 +582,17 @@ BlInfiniteLinearLayout >> firstReferenceChildIn: aBlInfiniteRecycler state: aBlI
 
 { #category : #layout }
 BlInfiniteLinearLayout >> fixLayoutEndGap: anOffset offsetChildren: canOffsetChildren [
-	| anEndOffset aGap aFixOffset |
-	
-	anEndOffset := anOffset.
-	aGap := self orientation endWithPadding - anEndOffset.
-	aFixOffset := 0.
-	
-	aGap > 0
-		"check if we should fix this gap."
-		ifTrue: [ aFixOffset := (self scrollBy: aGap negated) negated ]
-		"nothing to fix, return"
-		ifFalse: [ ^ 0 ].
-	
-	"move offset according to scroll amount"
-	anEndOffset := anEndOffset + aFixOffset.
-	
+	| aGap aFixOffset |
+	aGap := self orientation endWithPadding - anOffset.
+	aGap > 0 ifFalse: [ ^ 0 ].
+	(canOffsetChildren not and: [ self shouldKeepEndGapAt: anOffset ])
+		ifTrue: [ ^ 0 ].
+	aFixOffset := (self scrollBy: aGap negated) negated.
 	canOffsetChildren
-		ifTrue: [ 
-			"re-calculate gap, see if we could fix it"
-			aGap := self orientation endWithPadding - anEndOffset.
+		ifTrue: [ aGap := self orientation endWithPadding - (anOffset + aFixOffset).
 			aGap > 0
-				ifTrue: [
-					self orientation moveChildrenBy: aGap.
+				ifTrue: [ self orientation moveChildrenBy: aGap.
 					^ aFixOffset + aGap ] ].
-	
 	^ aFixOffset
 ]
 
@@ -1413,6 +1414,16 @@ BlInfiniteLinearLayout >> scrollVerticallyBy: aNumber [
 		ifTrue: [ ^ 0 ].
 
 	^ self scrollBy: aNumber
+]
+
+{ #category : #'private - layout' }
+BlInfiniteLinearLayout >> shouldKeepEndGapAt: anEndOffset [
+	self allowsEndGap ifFalse: [ ^ false ].
+	(self hasPendingScrollPosition or: [ self state hasTargetScrollPosition ])
+		ifTrue: [ ^ false ].
+	self state didStructureChange ifTrue: [ ^ false ].
+	^ self orientation totalSpaceChange isZero
+		and: [ anEndOffset > self orientation startWithPadding ]
 ]
 
 { #category : #testing }
