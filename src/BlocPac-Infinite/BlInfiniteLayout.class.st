@@ -1231,7 +1231,10 @@ BlInfiniteLayout >> requestedSimpleAnimations: aBoolean [
 
 { #category : #scrolling }
 BlInfiniteLayout >> revealPosition: aPosition smooth: shouldAnimate [
-	self subclassResponsibility
+	self
+		scrollToPosition: aPosition
+		snap: BlInfiniteSnapState any
+		smooth: shouldAnimate
 ]
 
 { #category : #'children - accessing' }
@@ -1289,6 +1292,11 @@ BlInfiniteLayout >> scrollToPosition: aPositionInDataSource [
 	Actual position of the item on the screen depends on layout implementation"
 
 	^ self subclassResponsibility
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> scrollToPosition: aPosition snap: aSnapState smooth: shouldAnimate [
+	self subclassResponsibility
 ]
 
 { #category : #scrolling }

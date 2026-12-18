@@ -2,7 +2,8 @@ Class {
 	#name : #BlInfinitePositionRevealScroller,
 	#superclass : #BlInfiniteLinearSmoothScroller,
 	#instVars : [
-		'isRevealing'
+		'isRevealing',
+		'snapState'
 	],
 	#category : #'BlocPac-Infinite-Scroller'
 }
@@ -41,19 +42,28 @@ BlInfinitePositionRevealScroller >> onStop [
 
 { #category : #scrolling }
 BlInfinitePositionRevealScroller >> onTargetFound: anElement action: aScrollingAction [
-	| aSnapState aDistance aDuration |
-	aSnapState := BlInfiniteSnapState any.
-	aDistance := ((self calculateDeltaXToMakeVisible: anElement snap: aSnapState)
-			@ (self calculateDeltaYToMakeVisible: anElement snap: aSnapState)) negated.
-	aDistance isZero ifTrue: [ ^ infiniteElement stopScroll ].
+	| anOrientation aDelta aMovement aDuration |
+	anOrientation := self layout orientation.
+	aDelta := (anOrientation
+			deltaToSnap: anElement
+			using: (snapState ifNil: [ BlInfiniteSnapState any ])) negated.
+	aDelta isZero ifTrue: [ ^ infiniteElement stopScroll ].
 
 	isRevealing := true.
-	aDuration := (self calculateTimeForDeceleration: aDistance r)
+	aMovement := anOrientation isHorizontal
+			ifTrue: [ aDelta @ 0 ]
+			ifFalse: [ 0 @ aDelta ].
+	aDuration := (self calculateTimeForDeceleration: aDelta abs)
 			max: 100 milliSeconds.
 	aScrollingAction
-		update: aDistance
+		update: aMovement
 		duration: aDuration
 		interpolator: decelerateInterpolator
+]
+
+{ #category : #accessing }
+BlInfinitePositionRevealScroller >> snapState: aSnapState [
+	snapState := aSnapState
 ]
 
 { #category : #scrolling }

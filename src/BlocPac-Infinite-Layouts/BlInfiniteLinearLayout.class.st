@@ -12,7 +12,7 @@ Class {
 		'pendingScrollPosition',
 		'pendingScrollPositionOffset',
 		'anchorInfo',
-		'hasPendingReveal'
+		'pendingSnapState'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -30,6 +30,22 @@ BlInfiniteLinearLayout class >> invalidOffset [
 { #category : #factory }
 BlInfiniteLinearLayout class >> vertical [
 	^ self new beVertical
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> alignPendingScrollIn: anOffsetSpace [
+	| aSnapState anElement anOrientation aDelta |
+	aSnapState := self pendingSnapState.
+	(aSnapState isNone or: [ self state isPreLayout ]) ifTrue: [ ^ anOffsetSpace ].
+	anElement := self childAtPosition: pendingScrollPosition.
+	anElement ifNil: [ ^ anOffsetSpace ].
+
+	anOrientation := self orientation.
+	aDelta := anOrientation deltaToSnap: anElement using: aSnapState.
+	(self scrollBy: aDelta negated) isZero ifTrue: [ ^ anOffsetSpace ].
+
+	^ (anOrientation decoratedStart: self childClosestToStart)
+		@ (anOrientation decoratedEnd: self childClosestToEnd)
 ]
 
 { #category : #orientation }
@@ -60,7 +76,7 @@ BlInfiniteLinearLayout >> canScrollVertically [
 
 { #category : #scrolling }
 BlInfiniteLinearLayout >> cancelPositionReveal [
-	hasPendingReveal == true ifTrue: [ self clearPendingScrollPosition ].
+	self pendingSnapState isNone ifFalse: [ self clearPendingScrollPosition ].
 	super cancelPositionReveal
 ]
 
@@ -113,7 +129,7 @@ BlInfiniteLinearLayout >> childClosestToStart [
 BlInfiniteLinearLayout >> clearPendingScrollPosition [
 	pendingScrollPosition := NoPosition.
 	pendingScrollPositionOffset := self class invalidOffset.
-	hasPendingReveal := false
+	pendingSnapState := BlInfiniteSnapState none
 ]
 
 { #category : #layout }
@@ -835,34 +851,32 @@ BlInfiniteLinearLayout >> layoutChildrenIn: aBlInfiniteRecycler state: aBlInfini
 			3) fill towards end, stacking from top
 			4) scroll to fulfill requirements like stack from bottom.
 				create layout state"
-	| anExtraSpace anOffsetSpace |
-	
-	(self hasPendingScrollPosition
-		and: [ aBlInfiniteState itemCount isZero ])
-			ifTrue: [ ^ self removeAndRecycleAllChildrenIn: aBlInfiniteRecycler ].
 
-	layoutState allowRecycling: false.
-	"resolve layout direction"
-	self resolveShouldLayoutReverse.
-	
-	"prepare and update anchor"
-	self prepareAnchorInfo: anchorInfo recycler: aBlInfiniteRecycler state: aBlInfiniteState.
-	
-	"Initialize anchor and compute position + coordinate"
+	| anExtraSpace anOffsetSpace |
+	(self hasPendingScrollPosition and: [ aBlInfiniteState itemCount isZero ])
+		ifTrue: [ ^ self removeAndRecycleAllChildrenIn: aBlInfiniteRecycler ].
+
+	layoutState allowRecycling: false.	"resolve layout direction"
+	self resolveShouldLayoutReverse.	"prepare and update anchor"
+	self
+		prepareAnchorInfo: anchorInfo
+		recycler: aBlInfiniteRecycler
+		state: aBlInfiniteState.	"Initialize anchor and compute position + coordinate"
 	anExtraSpace := self computeExtraLayoutSpace.
-	
+
 	self detachAndScrapAttachedChildren.
 	layoutState isInfinite: self resolveIsInfinite.
 	layoutState isPreLayout: self state isPreLayout.
 
 	anOffsetSpace := self layoutChildrenFill: anExtraSpace.
 	anOffsetSpace := self layoutChildrenFixGaps: anOffsetSpace.
+	anOffsetSpace := self alignPendingScrollIn: anOffsetSpace.
 	self layoutChildrenForPredictiveAnimations: anOffsetSpace.
-	
+
 	self state isPreLayout
 		ifTrue: [ anchorInfo reset ]
 		ifFalse: [ self orientation layoutCompleted ].
-		
+
 	lastStackFromEnd := stackFromEnd.
 	self validateChildrenOrder
 ]
@@ -1074,6 +1088,11 @@ BlInfiniteLinearLayout >> orientation: anInfiniteLayoutOrientation [
 	self requestLayout
 ]
 
+{ #category : #accessing }
+BlInfiniteLinearLayout >> pendingSnapState [
+	^ pendingSnapState ifNil: [ pendingSnapState := BlInfiniteSnapState none ]
+]
+
 { #category : #'private - layout anchor' }
 BlInfiniteLinearLayout >> prepareAnchorInfo: anAnchorInfo recycler: aBlInfiniteRecycler state: aBlInfiniteState [
 	"I update anchor position and coordinate if this information is not valid"
@@ -1282,20 +1301,6 @@ BlInfiniteLinearLayout >> resolveShouldLayoutReverse [
 	^ shouldReverseLayout
 ]
 
-{ #category : #scrolling }
-BlInfiniteLinearLayout >> revealPosition: aPosition smooth: shouldAnimate [
-	(shouldAnimate and: [ self hasChildren ])
-		ifTrue: [ ^ self
-				startSmoothScroll: (BlInfinitePositionRevealScroller new
-						targetPosition: aPosition;
-						yourself) ].
-
-	pendingScrollPosition := aPosition.
-	pendingScrollPositionOffset := self class invalidOffset.
-	hasPendingReveal := true.
-	self requestLayout
-]
-
 { #category : #accessing }
 BlInfiniteLinearLayout >> reverseLayout: aBoolean [
 	"Used to reverse item traversal and layout order.
@@ -1361,7 +1366,7 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource [
 	"Scroll the InfiniteELement to make the datasource position visible.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
 
-	hasPendingReveal := false.
+	pendingSnapState := BlInfiniteSnapState none.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := self class invalidOffset.
 
@@ -1376,10 +1381,25 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource offset: anOffs
 	bottom is 20 pixels above the InfiniteElement's bottom.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
 
-	hasPendingReveal := false.
+	pendingSnapState := BlInfiniteSnapState none.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := anOffset.
 
+	self requestLayout
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> scrollToPosition: aPosition snap: aSnapState smooth: shouldAnimate [
+	(shouldAnimate and: [ self hasChildren ])
+		ifTrue: [ ^ self
+				startSmoothScroll: (BlInfinitePositionRevealScroller new
+						targetPosition: aPosition;
+						snapState: aSnapState;
+						yourself) ].
+
+	pendingScrollPosition := aPosition.
+	pendingScrollPositionOffset := self class invalidOffset.
+	pendingSnapState := aSnapState.
 	self requestLayout
 ]
 
@@ -1529,35 +1549,25 @@ BlInfiniteLinearLayout >> updateAnchorFromChildren: anAnchorInfo recycler: aBlIn
 BlInfiniteLinearLayout >> updateAnchorFromPendingData: anAnchorInfo state: aBlInfiniteState [
 	"If there is a pending scroll position, updates the anchor info from that data and returns true.
 	false otherwise"
+
 	<return: #Boolean>
-
 	(aBlInfiniteState isPreLayout or: [ self hasPendingScrollPosition not ])
-		ifTrue: [ ^ false ].
-	
-	"validate scroll position"
+		ifTrue: [ ^ false ].	"validate scroll position"
 	(pendingScrollPosition between: 1 and: aBlInfiniteState itemCount)
-		ifFalse: [ 
-			pendingScrollPosition := NoPosition.
-			pendingScrollPositionOffset := self class invalidOffset.
-			^ false ].
-
-	"if child is visible, try to make it a reference child and ensure it is fully visible.
+		ifFalse: [ self clearPendingScrollPosition.
+			^ false ].	"if child is visible, try to make it a reference child and ensure it is fully visible.
 	if child is not visible, align it depending on its virtual position."
 	anAnchorInfo position: pendingScrollPosition.
-	
+
 	pendingScrollPositionOffset = self class invalidOffset
-		ifTrue: [ 
-			self updateAnchorFromPendingDataInvalidOffset: anAnchorInfo.
-			^ true ].
-	
-	"override layout from end values for consistency"
-	anAnchorInfo layoutFromEnd: shouldReverseLayout.
-	
-	"if this changes, we should update prepareForDrop as well"
-	anAnchorInfo coordinate: (shouldReverseLayout
-		ifTrue: [ self orientation endWithPadding - pendingScrollPositionOffset ]
-		ifFalse: [ self orientation startWithPadding + pendingScrollPositionOffset ]).
-	
+		ifTrue: [ self updateAnchorFromPendingDataInvalidOffset: anAnchorInfo.
+			^ true ].	"override layout from end values for consistency"
+	anAnchorInfo layoutFromEnd: shouldReverseLayout.	"if this changes, we should update prepareForDrop as well"
+	anAnchorInfo
+		coordinate: (shouldReverseLayout
+				ifTrue: [ self orientation endWithPadding - pendingScrollPositionOffset ]
+				ifFalse: [ self orientation startWithPadding + pendingScrollPositionOffset ]).
+
 	^ true
 ]
 

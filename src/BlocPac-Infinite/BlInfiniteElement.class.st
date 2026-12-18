@@ -1741,13 +1741,10 @@ BlInfiniteElement >> resumeRequestLayout: shouldPerformLayout [
 
 { #category : #scrolling }
 BlInfiniteElement >> revealPosition: aPosition smooth: shouldAnimate [
-	(self isLayoutFrozen or: [ dataSource isNil ]) ifTrue: [ ^ self ].
-	(aPosition between: 1 and: dataSource itemCount) ifFalse: [ ^ self ].
-
-	self cancelPositionReveal.
-	self stopScroll.
-	self layout revealPosition: aPosition smooth: shouldAnimate.
-	shouldAnimate ifFalse: [ self awakenScrollBars ]
+	self
+		scrollToPosition: aPosition
+		snap: BlInfiniteSnapState any
+		smooth: shouldAnimate
 ]
 
 { #category : #'private - focus' }
@@ -1909,6 +1906,20 @@ BlInfiniteElement >> scrollToPosition: aPosition offset: anOffset [
 	self stopScroll.
 	self layout scrollToPosition: aPosition offset: anOffset.
 	self awakenScrollBars
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> scrollToPosition: aPosition snap: aSnapState smooth: shouldAnimate [
+	(self isLayoutFrozen or: [ dataSource isNil ]) ifTrue: [ ^ self ].
+	(aPosition between: 1 and: dataSource itemCount) ifFalse: [ ^ self ].
+
+	self cancelPositionReveal.
+	self stopScroll.
+	self layout
+		scrollToPosition: aPosition
+		snap: aSnapState
+		smooth: shouldAnimate.
+	shouldAnimate ifFalse: [ self awakenScrollBars ]
 ]
 
 { #category : #'api - scrolling' }

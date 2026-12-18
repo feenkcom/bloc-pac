@@ -33,6 +33,19 @@ BlInfiniteSnapStateExamples >> snapToAnyRevealsClippedTargets [
 ]
 
 { #category : #examples }
+BlInfiniteSnapStateExamples >> snapToCenterAlignsMidpoints [
+	<gtExample>
+	<return: #BlInfiniteSnapState>
+	| aState aViewport |
+	aState := BlInfiniteSnapState center.
+	aViewport := 20 @ 121.
+	self assert: (aState deltaFor: 35 @ 55 in: aViewport) equals: 25.5.
+	self assert: (aState deltaFor: 95 @ 116 in: aViewport) equals: -35.
+	self assert: (aState deltaFor: -20 @ 161 in: aViewport) equals: 0.
+	^ aState
+]
+
+{ #category : #examples }
 BlInfiniteSnapStateExamples >> snapToEndAlignsTrailingEdge [
 	<gtExample>
 	<return: #BlInfiniteSnapState>

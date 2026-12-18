@@ -67,6 +67,13 @@ BlInfiniteLayoutOrientation >> decoratedStartInParent: anElement [
 ]
 
 { #category : #geometry }
+BlInfiniteLayoutOrientation >> deltaToSnap: anElement using: aSnapState [
+	^ aSnapState
+		deltaFor: (self decoratedStart: anElement) @ (self decoratedEnd: anElement)
+		in: self startWithPadding @ self endWithPadding
+]
+
+{ #category : #geometry }
 BlInfiniteLayoutOrientation >> end [
 	"Return the end position of the layout without taking padding into account"
 	<return: #Number>
