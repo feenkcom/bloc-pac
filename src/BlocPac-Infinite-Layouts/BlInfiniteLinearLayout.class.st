@@ -11,7 +11,8 @@ Class {
 		'smoothScrollbarEnabled',
 		'pendingScrollPosition',
 		'pendingScrollPositionOffset',
-		'anchorInfo'
+		'anchorInfo',
+		'hasPendingReveal'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -57,6 +58,12 @@ BlInfiniteLinearLayout >> canScrollVertically [
 	^ self orientation isVertical
 ]
 
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> cancelPositionReveal [
+	hasPendingReveal == true ifTrue: [ self clearPendingScrollPosition ].
+	super cancelPositionReveal
+]
+
 { #category : #'children - accessing' }
 BlInfiniteLinearLayout >> childAtPosition: aPosition [
 	"@see BlInfiniteLayout>>#childAtPosition:"
@@ -100,6 +107,13 @@ BlInfiniteLinearLayout >> childClosestToStart [
 	^ self childAt: (shouldReverseLayout
 		ifTrue: [ self childrenCount ]
 		ifFalse: [ 1 ])
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> clearPendingScrollPosition [
+	pendingScrollPosition := NoPosition.
+	pendingScrollPositionOffset := self class invalidOffset.
+	hasPendingReveal := false
 ]
 
 { #category : #layout }
@@ -609,19 +623,16 @@ BlInfiniteLinearLayout >> hasPendingScrollPositionOffset [
 { #category : #initialization }
 BlInfiniteLinearLayout >> initialize [
 	super initialize.
-	
+
 	self orientation: self defaultOrientation.
 	self reverseLayout: self defaultReverseLayout.
 	self stackFromEnd: self defaultStackFromEnd.
 	layoutState := self defaultLayoutState.
 	anchorInfo := self defaultAnchorInfo.
-	smoothScrollbarEnabled := self defaultSmoothScrollbarEnabled.
-	
-	"Initialize cache inst.vars"
+	smoothScrollbarEnabled := self defaultSmoothScrollbarEnabled.	"Initialize cache inst.vars"
 	lastStackFromEnd := false.
 	shouldReverseLayout := false.
-	pendingScrollPosition := NoPosition.
-	pendingScrollPositionOffset := self class invalidOffset
+	self clearPendingScrollPosition
 ]
 
 { #category : #testing }
@@ -1008,11 +1019,8 @@ BlInfiniteLinearLayout >> layoutChunkMeasureVertical: anElement result: aResult 
 BlInfiniteLinearLayout >> layoutCompleted [
 	super layoutCompleted.
 
-	(infiniteElement notNil
-		and: [ infiniteElement bounds extent > (0 @ 0) ])
-		ifTrue: [
-			pendingScrollPosition := NoPosition.
-			pendingScrollPositionOffset := self class invalidOffset ].
+	(infiniteElement notNil and: [ infiniteElement bounds extent > (0 @ 0) ])
+		ifTrue: [ self clearPendingScrollPosition ].
 
 	anchorInfo reset
 ]
@@ -1274,6 +1282,20 @@ BlInfiniteLinearLayout >> resolveShouldLayoutReverse [
 	^ shouldReverseLayout
 ]
 
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> revealPosition: aPosition smooth: shouldAnimate [
+	(shouldAnimate and: [ self hasChildren ])
+		ifTrue: [ ^ self
+				startSmoothScroll: (BlInfinitePositionRevealScroller new
+						targetPosition: aPosition;
+						yourself) ].
+
+	pendingScrollPosition := aPosition.
+	pendingScrollPositionOffset := self class invalidOffset.
+	hasPendingReveal := true.
+	self requestLayout
+]
+
 { #category : #accessing }
 BlInfiniteLinearLayout >> reverseLayout: aBoolean [
 	"Used to reverse item traversal and layout order.
@@ -1338,7 +1360,8 @@ BlInfiniteLinearLayout >> scrollHorizontallyBy: aNumber [
 BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource [
 	"Scroll the InfiniteELement to make the datasource position visible.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
-	
+
+	hasPendingReveal := false.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := self class invalidOffset.
 
@@ -1352,7 +1375,8 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource offset: anOffs
 	sending ===scrollToPosition: 10 offset: 20=== will layout such that 10th item's
 	bottom is 20 pixels above the InfiniteElement's bottom.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
-	
+
+	hasPendingReveal := false.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := anOffset.
 

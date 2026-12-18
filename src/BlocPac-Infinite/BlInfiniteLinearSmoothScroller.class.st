@@ -11,90 +11,45 @@ Class {
 		'linearInterpolator',
 		'decelerateInterpolator'
 	],
-	#classVars : [
-		'SnapToAny',
-		'SnapToEnd',
-		'SnapToStart'
-	],
 	#category : #'BlocPac-Infinite-Scroller'
 }
 
-{ #category : #initialization }
-BlInfiniteLinearSmoothScroller class >> initialize [
-	super initialize.
-	
-	SnapToAny := #any.
-	SnapToEnd := #end.
-	SnapToStart := #start
-]
-
 { #category : #physics }
-BlInfiniteLinearSmoothScroller >> calculateDelta: aViewSize toFit: aBoxSize snap: aSnapPreference [
-	<return: #Number>
-	"view start = aViewSize x
-	view end = aViewSize y
-	box start = aBoxSize x
-	box end = aBoxSize y"
-
-	aSnapPreference = SnapToStart
-		ifTrue: [ ^ aBoxSize x - aViewSize x ].
-	
-	aSnapPreference = SnapToEnd
-		ifTrue: [ ^ aBoxSize y - aViewSize y ].
-	
-	
-	aSnapPreference = SnapToAny
-		ifTrue: [ 
-			| aDeltaStart aDeltaEnd |
-			aDeltaStart := aBoxSize x - aViewSize x.
-			aDeltaStart > 0
-				ifTrue: [ ^ aDeltaStart ].
-			aDeltaEnd := aBoxSize y - aViewSize y.
-			aDeltaEnd < 0
-				ifTrue: [ ^ aDeltaEnd ].
-			^ 0 ].
-	
-	self error: 'Unknown snap preference: ', aSnapPreference asString.
-]
-
-{ #category : #physics }
-BlInfiniteLinearSmoothScroller >> calculateDeltaXToMakeVisible: anElement snap: aSnapPreference [
+BlInfiniteLinearSmoothScroller >> calculateDeltaXToMakeVisible: anElement snap: aSnapState [
 	"Calculates the horizontal scroll amount necessary to make the given element fully visible"
+
 	<return: #Number>
 	| aLayout aConstraints aLeft aRight aStart anEnd |
-
 	aLayout := self layout.
 
-	aLayout canScrollHorizontally
-		ifFalse: [ ^ 0 ].
-	
+	aLayout canScrollHorizontally ifFalse: [ ^ 0 ].
+
 	aConstraints := anElement constraints.
 	aLeft := (aLayout decoratedLeft: anElement) - aConstraints margin left.
 	aRight := (aLayout decoratedRight: anElement) + aConstraints margin right.
 	aStart := aLayout paddingLeft.
 	anEnd := aLayout width - aLayout paddingRight.
-	
-	^ self calculateDelta: aLeft @ aRight toFit: aStart @ anEnd snap: aSnapPreference
+
+	^ aSnapState deltaFor: aLeft @ aRight in: aStart @ anEnd
 ]
 
 { #category : #physics }
-BlInfiniteLinearSmoothScroller >> calculateDeltaYToMakeVisible: anElement snap: aSnapPreference [
+BlInfiniteLinearSmoothScroller >> calculateDeltaYToMakeVisible: anElement snap: aSnapState [
 	"Calculates the vertical scroll amount necessary to make the given element fully visible"
+
 	<return: #Number>
 	| aLayout aConstraints aTop aBottom aStart anEnd |
-
 	aLayout := self layout.
 
-	aLayout canScrollVertically
-		ifFalse: [ ^ 0 ].
-	
+	aLayout canScrollVertically ifFalse: [ ^ 0 ].
+
 	aConstraints := anElement constraints.
 	aTop := (aLayout decoratedTop: anElement) - aConstraints margin top.
 	aBottom := (aLayout decoratedBottom: anElement) + aConstraints margin bottom.
 	aStart := aLayout paddingTop.
 	anEnd := aLayout height - aLayout paddingBottom.
-	
-	^ self calculateDelta: aTop @ aBottom toFit: aStart @ anEnd snap: aSnapPreference
+
+	^ aSnapState deltaFor: aTop @ aBottom in: aStart @ anEnd
 ]
 
 { #category : #physics }
@@ -182,13 +137,13 @@ BlInfiniteLinearSmoothScroller >> hasTargetVector [
 BlInfiniteLinearSmoothScroller >> horizontalSnapPreference [
 	"When scrolling towards a child element, I define whether we should
 	align the left or the right edge of the child with the parent InfiniteElement"
-	<return: #Symbol>
 
+	<return: #BlInfiniteSnapState>
 	^ (self hasTargetVector not or: [ self targetVector x isZero ])
-		ifTrue: [ SnapToAny ]
+		ifTrue: [ BlInfiniteSnapState any ]
 		ifFalse: [ self targetVector x > 0
-			ifTrue: [ SnapToEnd ]
-			ifFalse: [ SnapToStart ] ]
+				ifTrue: [ BlInfiniteSnapState end ]
+				ifFalse: [ BlInfiniteSnapState start ] ]
 ]
 
 { #category : #initialization }
@@ -314,11 +269,11 @@ BlInfiniteLinearSmoothScroller >> updateActionForInterimTarget: aScrollerAction 
 BlInfiniteLinearSmoothScroller >> verticalSnapPreference [
 	"When scrolling towards a child element, I define whether we should
 	align the top or the bottom edge of the child with the parent InfiniteElement"
-	<return: #Symbol>
 
+	<return: #BlInfiniteSnapState>
 	^ (self hasTargetVector not or: [ self targetVector y isZero ])
-		ifTrue: [ SnapToAny ]
+		ifTrue: [ BlInfiniteSnapState any ]
 		ifFalse: [ self targetVector y > 0
-			ifTrue: [ SnapToEnd ]
-			ifFalse: [ SnapToStart ] ]
+				ifTrue: [ BlInfiniteSnapState end ]
+				ifFalse: [ BlInfiniteSnapState start ] ]
 ]

@@ -292,6 +292,12 @@ BlInfiniteLayout >> canScrollVertically [
 	^ false
 ]
 
+{ #category : #scrolling }
+BlInfiniteLayout >> cancelPositionReveal [
+	(smoothScroller isKindOf: BlInfinitePositionRevealScroller)
+		ifTrue: [ infiniteElement stopScroll ]
+]
+
 { #category : #'children - accessing' }
 BlInfiniteLayout >> childAt: anIndex [
 	"Return a child element at the given index"
@@ -1221,6 +1227,11 @@ BlInfiniteLayout >> requestedSimpleAnimations [
 { #category : #accessing }
 BlInfiniteLayout >> requestedSimpleAnimations: aBoolean [
 	requestedSimpleAnimations := aBoolean
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> revealPosition: aPosition smooth: shouldAnimate [
+	self subclassResponsibility
 ]
 
 { #category : #'children - accessing' }

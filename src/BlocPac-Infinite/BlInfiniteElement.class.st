@@ -194,6 +194,11 @@ BlInfiniteElement >> canScrollVertically [
 	^ self layout canScrollVertically
 ]
 
+{ #category : #scrolling }
+BlInfiniteElement >> cancelPositionReveal [
+	self layout cancelPositionReveal
+]
+
 { #category : #'private - positions' }
 BlInfiniteElement >> changedHolderKeyOf: anElementHolder [
 	
@@ -387,10 +392,10 @@ BlInfiniteElement >> dataSource [
 { #category : #accessing }
 BlInfiniteElement >> dataSource: aDataSource [
 	dataSource
-		ifNotNil: [
+		ifNotNil: [ self cancelPositionReveal.
 			dataSource removeEventHandler: dataSourceObserver.
 			dataSource onDetached: self ].
-	
+
 	dataSource := aDataSource.
 	dataSource addEventHandler: dataSourceObserver.
 	dataSource onAttached: self
@@ -1068,7 +1073,9 @@ BlInfiniteElement >> initializeDataSource [
 
 { #category : #initialization }
 BlInfiniteElement >> initializeEventHandlers [
-
+	self
+		addEventFilterOn: BlMouseWheelEvent
+		do: [ :anEvent | self onPositionRevealMouseWheel: anEvent ].
 	self addEventHandler: self defaultMouseScrollEventHandler
 ]
 
@@ -1505,6 +1512,20 @@ BlInfiniteElement >> onMeasureCustom: anExtentMeasurementSpec [
 	self state isPreLayout: false
 ]
 
+{ #category : #'event handling' }
+BlInfiniteElement >> onPositionRevealMouseWheel: anEvent [
+	anEvent vector isZero ifTrue: [ ^ self ].
+	(anEvent isPrimarilyHorizontal
+		ifTrue: [ self canScrollHorizontally ]
+		ifFalse: [ self canScrollVertically ]) ifTrue: [ self cancelPositionReveal ]
+]
+
+{ #category : #'hooks - children' }
+BlInfiniteElement >> onRemovedFromSceneGraph [
+	self cancelPositionReveal.
+	super onRemovedFromSceneGraph
+]
+
 { #category : #'hooks - scrolling' }
 BlInfiniteElement >> onScrollStateChanged: aScrollingState [
 	"Called when the scroll state of InfiniteElement changes.
@@ -1716,6 +1737,17 @@ BlInfiniteElement >> resumeRequestLayout: shouldPerformLayout [
 			ifFalse: [ layoutRequestEaten := false ] ].
 		
 	eatRequestLayoutCounter := eatRequestLayoutCounter - 1
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> revealPosition: aPosition smooth: shouldAnimate [
+	(self isLayoutFrozen or: [ dataSource isNil ]) ifTrue: [ ^ self ].
+	(aPosition between: 1 and: dataSource itemCount) ifFalse: [ ^ self ].
+
+	self cancelPositionReveal.
+	self stopScroll.
+	self layout revealPosition: aPosition smooth: shouldAnimate.
+	shouldAnimate ifFalse: [ self awakenScrollBars ]
 ]
 
 { #category : #'private - focus' }
