@@ -65,9 +65,9 @@ BlVerticalScrollbarElement >> scrollTo: aPoint [
 
 { #category : #'private - scrolling' }
 BlVerticalScrollbarElement >> updateScrollPosition [
-	| verticalContentLength verticalScrollOffset verticalScrollExtent realThumbWeight thumbTop y |
-	(scrollable height  closeTo: 0.0 precision: 0.1) ifTrue: [ ^ self ].
-	
+	| verticalContentLength verticalScrollOffset verticalScrollExtent realThumbWeight thumbTop y thumbConstraints thumbFrameConstraints |
+	(scrollable height closeTo: 0.0 precision: 0.1) ifTrue: [ ^ self ].
+
 	verticalContentLength := scrollable computeVerticalScrollRange.
 
 	verticalContentLength isZero ifTrue: [ ^ self ].
@@ -86,11 +86,13 @@ BlVerticalScrollbarElement >> updateScrollPosition [
 			min: 1.0 - realThumbWeight.
 
 	y := self height * thumbTop.
-	"Avoid relayout to fix small scrolls when using fitContentLimited. [[feenkcom/gtoolkit#4267]]"
-	thumb constraints vertical matchParent.
-	thumb constraints frame vertical
-		alignTopAt: thumbTop;
-		weight: realThumbWeight.	
-	"relocate ensures that internal coordinates are consistent"
+	thumbConstraints := thumb constraints.
+	thumbFrameConstraints := thumbConstraints frame vertical.
+	thumbFrameConstraints alignTopAt: thumbTop.	"Request layout only for a size change to preserve small scrolls with fitContentLimited. [[feenkcom/gtoolkit#4267]]"
+	((thumbFrameConstraints weight closeTo: realThumbWeight) not
+		or: [ thumbConstraints vertical resizer isMatchParent not ])
+		ifTrue: [ thumbConstraints vertical matchParent.
+			thumbFrameConstraints weight: realThumbWeight.
+			thumb requestLayout ].	"relocate ensures that internal coordinates are consistent"
 	thumb relocate: 0 @ y
 ]

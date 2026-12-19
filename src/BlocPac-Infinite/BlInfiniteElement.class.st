@@ -709,16 +709,19 @@ BlInfiniteElement >> dispatchLayoutSecondStep [
 BlInfiniteElement >> dispatchLayoutThirdStep [
 	"The final step of the layout where we save the information about elements for animations,
 	trigger animations and do any necessary cleanup."
-	
+
+	| didItemCountChange |
 	self state assertLayoutStep: BlInfiniteLayoutStepFlags Animations.
 	self eatRequestLayout.
 	self onEnterLayoutOrScroll.
 	self state beStepStart.
-	
+
 	self state willRunSimpleAnimations
 		ifTrue: [ self dispatchLayoutThirdStepSimpleAnimations ].
-	
+
 	layout removeAndRecycleScrap.
+	didItemCountChange := self state previousLayoutItemCount
+			~= self state itemCount.
 	self state previousLayoutItemCount: self state itemCount.
 	dataSourceChangedAfterLayout := false.
 	self state runSimpleAnimations: false.
@@ -730,9 +733,10 @@ BlInfiniteElement >> dispatchLayoutThirdStep [
 	self onExitLayoutOrScroll.
 	self resumeRequestLayout: false.
 	infoStore clear.
-	
-	(self didChildPositionsRangeChange: layoutPositionsRange)
-		ifTrue: [ self dispatchOnScrolled: 0@0 ].
+
+	(didItemCountChange
+		or: [ self didChildPositionsRangeChange: layoutPositionsRange ])
+		ifTrue: [ self dispatchOnScrolled: 0 @ 0 ].
 	self recoverFocusFromState.
 	self resetFocusInfo
 ]
