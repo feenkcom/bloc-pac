@@ -202,3 +202,43 @@ BlInfiniteLinearLayoutExamples >> viewportResizeClosesEndGap [
 	self assert: (self lastItemIn: list) bounds inParent bottom equals: list height.
 	^ list
 ]
+
+{ #category : #examples }
+BlInfiniteLinearLayoutExamples >> wheelScrollingKeepsThumbSizeForUnevenItems [
+	<gtExample>
+	<return: #BlScripter>
+	| shortColors list scrollbar container scripter initialHeight |
+	shortColors := (Color wheel: 40) first: 20.
+	list := BlInfiniteLinearLayoutExampleElement new
+			size: 200 @ 240;
+			items: 40;
+			itemConstraintsDo: [ :constraints | constraints horizontal matchParent ];
+			itemDo: [ :each | 
+				each
+					height: ((shortColors includes: each background paint color)
+							ifTrue: [ 18 ]
+							ifFalse: [ 72 ]) ].
+	scrollbar := BlVerticalScrollbarElement new.
+	scrollbar attachTo: list.
+	container := BlElement new
+			size: 220 @ 240;
+			layout: BlLinearLayout horizontal;
+			addChild: list;
+			addChild: scrollbar.
+	scripter := BlScripter new.
+	scripter extent: 220 @ 240.
+	scripter element: container.
+	initialHeight := scrollbar thumb height.
+	scripter mouseWheel
+		downBy: 60;
+		onBreadthFirstChildOfClass: BlInfiniteLinearLayoutExampleElement;
+		play.
+	scripter wait
+		forEmptySpaceTaskQueueTimeout: 2 seconds;
+		play.
+	self assert: list dataSource itemCount equals: 40.
+	self assert: list canScrollUp.
+	self assert: (list children anySatisfy: [ :each | each height = 72 ]).
+	self assert: scrollbar thumb height equals: initialHeight.
+	^ scripter
+]
