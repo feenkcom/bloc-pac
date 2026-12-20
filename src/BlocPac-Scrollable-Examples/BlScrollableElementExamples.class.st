@@ -105,6 +105,64 @@ BlScrollableElementExamples >> fitContentWrapperPreventsScrollingToLastLine [
 	^ viewport
 ]
 
+{ #category : #'examples - fit content limited' }
+BlScrollableElementExamples >> followingLimitedSectionStaysVisibleAfterScrolling [
+	<gtExample>
+	<noTest>
+	<return: #BlElement>
+	| viewport followingSection |
+	viewport := self limitedScrollPaneBeforeAnotherSection.
+	followingSection := (viewport childNamed: #limitedRow)
+			childNamed: #followingSection.
+	self
+		assert: followingSection height > 0
+		description: 'The following section should remain visible when the preceding scroll pane overflows'.
+	^ viewport
+]
+
+{ #category : #'examples - fit content limited' }
+BlScrollableElementExamples >> limitedScrollPaneBeforeAnotherSection [
+	<gtExample>
+	<return: #BlElement>
+	| viewport row scrollable content firstLine followingSection label |
+	viewport := self fitContentLimitedWrapperLetsLastLineScrollIntoView.
+	viewport outskirts: BlOutskirts inside.
+	row := viewport childNamed: #limitedRow.
+	scrollable := (row childNamed: #wrapper) childNamed: #scrollable.
+	content := scrollable scrolledElement.
+	firstLine := content children first.
+	scrollable scrollBy: 0 @ -1000.
+	firstLine height: 30.
+	label := BlTextElement new
+			text: 'Following section' asRopedText;
+			background: (Color green alpha: 0.2);
+			height: 30;
+			constraintsDo: [ :c | c horizontal matchParent ];
+			yourself.
+	followingSection := BlElement new
+			layout: BlLinearLayout vertical;
+			clipChildren: true;
+			constraintsDo: [ :c | 
+				c horizontal matchParent.
+				c vertical fitContentLimited ];
+			addChild: label;
+			yourself.
+	row addChild: followingSection as: #followingSection.
+	viewport forceLayout.
+	self assert: followingSection height equals: 30.
+
+	firstLine height: 270.
+	viewport forceLayout.
+	scrollable scrollBy: 0 @ 1000.
+	viewport forceLayout.
+	self assert: scrollable scrollMinimum y < 0.
+	self assert: scrollable scrollPosition equals: scrollable scrollMinimum.
+	self
+		assert: (scrollable bounds inSpace asRectangle
+				containsRect: (content childNamed: #lastLine) bounds inSpace asRectangle).
+	^ viewport
+]
+
 { #category : #'examples - setup' }
 BlScrollableElementExamples >> scrollableContent [
 	<gtExample>

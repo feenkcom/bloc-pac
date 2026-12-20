@@ -7,6 +7,13 @@ Class {
 	#category : #'BlocPac-Scrollable-Core'
 }
 
+{ #category : #private }
+BlVerticalScrollbarElement >> beginSeeking [
+	isSeeking := self isAttachedToScrollable
+			and: [ scrollable canScrollVertically and: [ scrollable beginScrollSeek ] ].
+	^ isSeeking
+]
+
 { #category : #initialization }
 BlVerticalScrollbarElement >> defaultPullHandler [
 	^ BlPullHandler new beVertical
@@ -34,20 +41,10 @@ BlVerticalScrollbarElement >> defaultTrack [
 			c frame horizontal alignCenter ])
 ]
 
-{ #category : #initialization }
-BlVerticalScrollbarElement >> initialize [
-	super initialize.
-	
-	self constraintsDo: [ :c |
-		c horizontal fitContent.
-		c vertical matchParent ]
-]
-
-{ #category : #'event handling' }
-BlVerticalScrollbarElement >> onDragEnded [
+{ #category : #private }
+BlVerticalScrollbarElement >> endSeeking [
 	| aScrollable |
-	super onDragEnded.
-	isSeeking == true ifFalse: [ ^ self ].
+	isSeeking ifFalse: [ ^ self ].
 	isSeeking := false.
 	aScrollable := scrollable.
 	aScrollable endScrollSeek.
@@ -58,32 +55,42 @@ BlVerticalScrollbarElement >> onDragEnded [
 		ifFalse: [ self updateScrollPosition ]
 ]
 
+{ #category : #initialization }
+BlVerticalScrollbarElement >> initialize [
+	super initialize.
+	isSeeking := false.
+
+	self
+		constraintsDo: [ :c | 
+			c horizontal fitContent.
+			c vertical matchParent ]
+]
+
+{ #category : #'event handling' }
+BlVerticalScrollbarElement >> onDragEnded [
+	super onDragEnded.
+	self endSeeking
+]
+
 { #category : #'event handling' }
 BlVerticalScrollbarElement >> onDragStarted [
 	super onDragStarted.
-	self isAttachedToScrollable ifFalse: [ ^ self ].
-	isSeeking := scrollable canScrollVertically and: [ scrollable beginScrollSeek ].
-	isSeeking ifTrue: [ dragPosition := thumb position ]
+	self beginSeeking ifTrue: [ dragPosition := thumb position ]
 ]
 
 { #category : #'event handling' }
 BlVerticalScrollbarElement >> onDragged: anEvent [
-	| travel thumbTop position |
-	isSeeking == true ifFalse: [ ^ super onDragged: anEvent ].
-	self height isZero ifTrue: [ ^ self ].
-	travel := self height - thumb height max: 0.0.
-	thumbTop := (anEvent newPosition y max: 0.0) min: travel.
-	position := 0 @ thumbTop.
-	thumb constraints frame vertical alignTopAt: thumbTop / self height.
-	thumb relocate: position.
-	(travel isZero or: [ position = dragPosition ]) ifTrue: [ ^ self ].
-	dragPosition := position.
-	scrollable seekToFraction: thumbTop / travel
+	isSeeking ifFalse: [ ^ super onDragged: anEvent ].
+	self seekThumbTo: anEvent newPosition
 ]
 
 { #category : #'private - scrolling' }
 BlVerticalScrollbarElement >> scrollTo: aPoint [
 	| scrollingBy oldPosition |
+	self isAttachedToScrollable ifFalse: [ ^ self ].
+	(dragPosition isNil and: [ self beginSeeking ])
+		ifTrue: [ [ self seekThumbTo: aPoint ] ensure: [ self endSeeking ].
+			^ self ].
 	oldPosition := dragPosition
 			ifNil: [ self thumb position ]
 			ifNotNil: [ dragPosition ].
@@ -105,10 +112,24 @@ BlVerticalScrollbarElement >> scrollTo: aPoint [
 		ifNotNil: [ dragPosition := aPoint ]
 ]
 
+{ #category : #private }
+BlVerticalScrollbarElement >> seekThumbTo: aPoint [
+	| travel thumbTop position |
+	self height isZero ifTrue: [ ^ self ].
+	travel := self height - thumb height max: 0.0.
+	thumbTop := (aPoint y max: 0.0) min: travel.
+	position := 0 @ thumbTop.
+	thumb constraints frame vertical alignTopAt: thumbTop / self height.
+	thumb relocate: position.
+	(travel isZero or: [ position = dragPosition ]) ifTrue: [ ^ self ].
+	dragPosition ifNotNil: [ dragPosition := position ].
+	scrollable seekToFraction: thumbTop / travel
+]
+
 { #category : #'private - scrolling' }
 BlVerticalScrollbarElement >> updateScrollPosition [
 	| verticalContentLength verticalScrollOffset verticalScrollExtent scrollDistance realThumbWeight thumbTop y thumbConstraints thumbFrameConstraints |
-	isSeeking == true ifTrue: [ ^ self ].
+	isSeeking ifTrue: [ ^ self ].
 	(scrollable height closeTo: 0.0 precision: 0.1) ifTrue: [ ^ self ].
 	verticalContentLength := scrollable computeVerticalScrollRange.
 	verticalContentLength isZero ifTrue: [ ^ self ].
