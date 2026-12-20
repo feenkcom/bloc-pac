@@ -13,7 +13,10 @@ Class {
 		'pendingScrollPositionOffset',
 		'anchorInfo',
 		'pendingSnapStrategy',
-		'allowEndGap'
+		'allowEndGap',
+		'seekDistance',
+		'seekItemExtent',
+		'seekReversed'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -71,6 +74,22 @@ BlInfiniteLinearLayout >> beHorizontal [
 { #category : #orientation }
 BlInfiniteLinearLayout >> beVertical [
 	self orientation: BlInfiniteVerticalOrientation new
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> beginScrollSeek [
+	| itemCount scrollRange scrollDistance |
+	self endScrollSeek.
+	smoothScrollbarEnabled ifFalse: [ ^ false ].
+	itemCount := self state itemCount.
+	itemCount isZero ifTrue: [ ^ false ].
+	scrollRange := self computeScrollRange.
+	scrollDistance := scrollRange - self computeScrollExtent.
+	scrollDistance <= 0 ifTrue: [ ^ false ].
+	seekDistance := scrollDistance.
+	seekItemExtent := scrollRange / itemCount.
+	seekReversed := shouldReverseLayout.
+	^ true
 ]
 
 { #category : #'scrolling - testing' }
@@ -262,7 +281,7 @@ BlInfiniteLinearLayout >> computeScrollOffset [
 
 	itemsBefore := 0
 			max: (shouldReverseLayout
-					ifTrue: [ self state itemCount - maxPosition - 1 ]
+					ifTrue: [ self state itemCount - maxPosition ]
 					ifFalse: [ minPosition - 1 ]).
 
 	smoothScrollbarEnabled ifFalse: [ ^ itemsBefore ].
@@ -381,6 +400,13 @@ BlInfiniteLinearLayout >> defaultSmoothScroller [
 { #category : #initialization }
 BlInfiniteLinearLayout >> defaultStackFromEnd [
 	^ false
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> endScrollSeek [
+	seekDistance := nil.
+	seekItemExtent := nil.
+	seekReversed := nil
 ]
 
 { #category : #'layout - geometry' }
@@ -1414,6 +1440,24 @@ BlInfiniteLinearLayout >> scrollVerticallyBy: aNumber [
 		ifTrue: [ ^ 0 ].
 
 	^ self scrollBy: aNumber
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> seekToFraction: aFraction [
+	| fraction currentItemCount targetOffset precedingItems offsetWithinItem |
+	seekItemExtent ifNil: [ ^ self ].
+	currentItemCount := infiniteElement dataSource itemCount.
+	currentItemCount isZero ifTrue: [ ^ self ].
+	fraction := (aFraction max: 0.0) min: 1.0.
+	seekReversed ifTrue: [ fraction := 1.0 - fraction ].
+	fraction = 1.0
+		ifTrue: [ ^ infiniteElement scrollToPosition: currentItemCount offset: 0 ].
+	targetOffset := fraction * seekDistance.
+	precedingItems := (targetOffset / seekItemExtent) floor.
+	offsetWithinItem := targetOffset - (precedingItems * seekItemExtent).
+	infiniteElement
+		scrollToPosition: (precedingItems + 1 min: currentItemCount)
+		offset: offsetWithinItem negated
 ]
 
 { #category : #'private - layout' }

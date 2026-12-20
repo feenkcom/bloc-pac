@@ -152,6 +152,12 @@ BlInfiniteElement >> assertNotInLayoutOrScroll [
 		description: [ 'Can not change the structure of InfiniteElement during scrolling' ]
 ]
 
+{ #category : #scrolling }
+BlInfiniteElement >> beginScrollSeek [
+	layoutFrozen ifTrue: [ ^ false ].
+	^ self layout beginScrollSeek
+]
+
 { #category : #'api - scrolling' }
 BlInfiniteElement >> canScrollDown [
 	"Return true if an infinite element can be scrolled down"
@@ -849,6 +855,11 @@ BlInfiniteElement >> elementRangeUpdate: aPositionStart itemCount: anItemCount p
 { #category : #accessing }
 BlInfiniteElement >> enableNestedScrolling [
 	nestedScrolling := true
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> endScrollSeek [
+	self layout endScrollSeek
 ]
 
 { #category : #'children - accessing' }
@@ -1933,6 +1944,11 @@ BlInfiniteElement >> scrollVerticallyBy: aNumber [
 	<return: #Number>
 
 	^ self layout scrollVerticallyBy: aNumber
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> seekToFraction: aFraction [
+	self layout seekToFraction: aFraction
 ]
 
 { #category : #'children - add/remove' }

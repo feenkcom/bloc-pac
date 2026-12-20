@@ -194,6 +194,11 @@ BlInfiniteLayout >> baseline [
 	^ -1
 ]
 
+{ #category : #scrolling }
+BlInfiniteLayout >> beginScrollSeek [
+	^ false
+]
+
 { #category : #'children - geometry' }
 BlInfiniteLayout >> bottomDecorationHeight: anElement [
 	"Returns the total width of item decorations applied to child's bottom"
@@ -571,6 +576,11 @@ BlInfiniteLayout >> endAnimation: anElementHolder [
 	
 	infiniteElement itemAnimator supportsAnimations
 		ifTrue: [ infiniteElement itemAnimator endAnimation: anElementHolder ]
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> endScrollSeek [
+	
 ]
 
 { #category : #initialization }
@@ -1306,6 +1316,11 @@ BlInfiniteLayout >> scrollVerticallyBy: aNumber [
 	<return: #Number>
 
 	^ 0
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> seekToFraction: aFraction [
+	
 ]
 
 { #category : #testing }

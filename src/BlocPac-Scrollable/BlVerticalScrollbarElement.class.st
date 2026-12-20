@@ -1,6 +1,9 @@
 Class {
 	#name : #BlVerticalScrollbarElement,
 	#superclass : #BlScrollbarElement,
+	#instVars : [
+		'isSeeking'
+	],
 	#category : #'BlocPac-Scrollable-Core'
 }
 
@@ -40,6 +43,44 @@ BlVerticalScrollbarElement >> initialize [
 		c vertical matchParent ]
 ]
 
+{ #category : #'event handling' }
+BlVerticalScrollbarElement >> onDragEnded [
+	| aScrollable |
+	super onDragEnded.
+	isSeeking == true ifFalse: [ ^ self ].
+	isSeeking := false.
+	aScrollable := scrollable.
+	aScrollable endScrollSeek.
+	aScrollable isLayoutRequested
+		ifTrue: [ aScrollable
+				when: BlElementLayoutComputedEvent
+				doOnce: [ scrollable == aScrollable ifTrue: [ self updateScrollPosition ] ] ]
+		ifFalse: [ self updateScrollPosition ]
+]
+
+{ #category : #'event handling' }
+BlVerticalScrollbarElement >> onDragStarted [
+	super onDragStarted.
+	self isAttachedToScrollable ifFalse: [ ^ self ].
+	isSeeking := scrollable canScrollVertically and: [ scrollable beginScrollSeek ].
+	isSeeking ifTrue: [ dragPosition := thumb position ]
+]
+
+{ #category : #'event handling' }
+BlVerticalScrollbarElement >> onDragged: anEvent [
+	| travel thumbTop position |
+	isSeeking == true ifFalse: [ ^ super onDragged: anEvent ].
+	self height isZero ifTrue: [ ^ self ].
+	travel := self height - thumb height max: 0.0.
+	thumbTop := (anEvent newPosition y max: 0.0) min: travel.
+	position := 0 @ thumbTop.
+	thumb constraints frame vertical alignTopAt: thumbTop / self height.
+	thumb relocate: position.
+	(travel isZero or: [ position = dragPosition ]) ifTrue: [ ^ self ].
+	dragPosition := position.
+	scrollable seekToFraction: thumbTop / travel
+]
+
 { #category : #'private - scrolling' }
 BlVerticalScrollbarElement >> scrollTo: aPoint [
 	| scrollingBy oldPosition |
@@ -51,8 +92,9 @@ BlVerticalScrollbarElement >> scrollTo: aPoint [
 			computeScrollDeltaFrom: oldPosition y
 			to: aPoint y
 			offset: scrollable computeVerticalScrollOffset
-			range: scrollable computeVerticalScrollRange
-			length: self height.
+			range: (scrollable computeVerticalScrollRange
+					- scrollable computeVerticalScrollExtent max: 0.0)
+			length: (self height - thumb height max: 0.0).
 
 	scrollingBy isZero ifTrue: [ ^ self ].
 
@@ -65,26 +107,25 @@ BlVerticalScrollbarElement >> scrollTo: aPoint [
 
 { #category : #'private - scrolling' }
 BlVerticalScrollbarElement >> updateScrollPosition [
-	| verticalContentLength verticalScrollOffset verticalScrollExtent realThumbWeight thumbTop y thumbConstraints thumbFrameConstraints |
+	| verticalContentLength verticalScrollOffset verticalScrollExtent scrollDistance realThumbWeight thumbTop y thumbConstraints thumbFrameConstraints |
+	isSeeking == true ifTrue: [ ^ self ].
 	(scrollable height closeTo: 0.0 precision: 0.1) ifTrue: [ ^ self ].
-
 	verticalContentLength := scrollable computeVerticalScrollRange.
-
 	verticalContentLength isZero ifTrue: [ ^ self ].
-
 	verticalScrollOffset := scrollable computeVerticalScrollOffset.
 	verticalScrollExtent := scrollable computeVerticalScrollExtent.
-
+	scrollDistance := verticalContentLength - verticalScrollExtent.
 	alwaysVisible
-		ifFalse: [ verticalContentLength <= verticalScrollExtent
-				ifTrue: [ self visibility: BlVisibility hidden ]
-				ifFalse: [ self visibility: BlVisibility visible ] ].
-
-	realThumbWeight := (verticalScrollExtent / verticalContentLength) asFloat
-			max: 0.05.
-	thumbTop := (verticalScrollOffset / verticalContentLength) asFloat
-			min: 1.0 - realThumbWeight.
-
+		ifFalse: [ self
+				visibility: (scrollDistance > 0
+						ifTrue: [ BlVisibility visible ]
+						ifFalse: [ BlVisibility hidden ]) ].
+	realThumbWeight := ((verticalScrollExtent / verticalContentLength) asFloat
+			max: minimumSize) min: 1.0.
+	thumbTop := scrollDistance > 0
+			ifTrue: [ ((verticalScrollOffset / scrollDistance) asFloat max: 0.0) min: 1.0 ]
+			ifFalse: [ 0.0 ].
+	thumbTop := thumbTop * (1.0 - realThumbWeight).
 	y := self height * thumbTop.
 	thumbConstraints := thumb constraints.
 	thumbFrameConstraints := thumbConstraints frame vertical.
@@ -93,6 +134,6 @@ BlVerticalScrollbarElement >> updateScrollPosition [
 		or: [ thumbConstraints vertical resizer isMatchParent not ])
 		ifTrue: [ thumbConstraints vertical matchParent.
 			thumbFrameConstraints weight: realThumbWeight.
-			thumb requestLayout ].	"relocate ensures that internal coordinates are consistent"
+			thumb requestLayout ].
 	thumb relocate: 0 @ y
 ]

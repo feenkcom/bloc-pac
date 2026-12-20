@@ -91,6 +91,7 @@ BlScrollbarElement >> detachFrom: aTBlScrollable [
 
 	aTBlScrollable removeEventHandler: scrollHandler.
 	aTBlScrollable removeEventHandler: extentHandler.
+	self onDragEnded.
 	scrollable := nil
 ]
 
@@ -116,19 +117,19 @@ BlScrollbarElement >> initialize [
 	scrollHandler := BlEventHandler
 			on: BlElementScrolledEvent
 			do: [ :anEvent | self onScrolled: anEvent currentTarget ].
-	
+
 	extentHandler := BlEventHandler
 			on: BlElementExtentChangedEvent
-			do: [ :anEvent | self onScrolled: anEvent currentTarget ].		
+			do: [ :anEvent | self onScrolled: anEvent currentTarget ].
 
 	pullHandler := self defaultPullHandler.
 	pullStartHandler := BlEventHandler
 			on: BlPullStartEvent
-			do: [ dragPosition := nil ].
+			do: [ self onDragStarted ].
 	pullDragHandler := BlEventHandler
 			on: BlPullEvent
 			do: [ :anEvent | self onDragged: anEvent ].
-	pullEndHandler := BlEventHandler on: BlPullEndEvent do: [ dragPosition := nil ].
+	pullEndHandler := BlEventHandler on: BlPullEndEvent do: [ self onDragEnded ].
 	trackClickHandler := BlEventHandler
 			on: BlClickEvent
 			do: [ :anEvent | self scrollTo: anEvent localPosition ].
@@ -142,6 +143,16 @@ BlScrollbarElement >> initialize [
 { #category : #'private - scrolling' }
 BlScrollbarElement >> isAttachedToScrollable [
 	^ scrollable isNotNil
+]
+
+{ #category : #'event handling' }
+BlScrollbarElement >> onDragEnded [
+	dragPosition := nil
+]
+
+{ #category : #'event handling' }
+BlScrollbarElement >> onDragStarted [
+	dragPosition := nil
 ]
 
 { #category : #'hooks - scrolling' }
@@ -230,7 +241,8 @@ BlScrollbarElement >> unregisterThumb: anElement [
 	anElement removeEventHandler: pullHandler.
 	anElement removeEventHandler: pullStartHandler.
 	anElement removeEventHandler: pullDragHandler.
-	anElement removeEventHandler: pullEndHandler
+	anElement removeEventHandler: pullEndHandler.
+	self onDragEnded
 ]
 
 { #category : #'private - scrolling' }
