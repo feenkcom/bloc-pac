@@ -114,7 +114,7 @@ BlVerticalScrollbarElement >> scrollTo: aPoint [
 
 { #category : #private }
 BlVerticalScrollbarElement >> seekThumbTo: aPoint [
-	| travel thumbTop position |
+	| travel thumbTop position aScrollable |
 	self height isZero ifTrue: [ ^ self ].
 	travel := self height - thumb height max: 0.0.
 	thumbTop := (aPoint y max: 0.0) min: travel.
@@ -123,7 +123,9 @@ BlVerticalScrollbarElement >> seekThumbTo: aPoint [
 	thumb relocate: position.
 	(travel isZero or: [ position = dragPosition ]) ifTrue: [ ^ self ].
 	dragPosition ifNotNil: [ dragPosition := position ].
-	scrollable seekToFraction: thumbTop / travel
+	aScrollable := scrollable.
+	aScrollable seekToFraction: thumbTop / travel.
+	aScrollable dispatchEvent: (BlScrollbarSeekRequestedEvent new source: self)
 ]
 
 { #category : #'private - scrolling' }
