@@ -116,6 +116,58 @@ BlInfiniteLinearLayoutExamples >> listScrolledToEnd [
 ]
 
 { #category : #examples }
+BlInfiniteLinearLayoutExamples >> scrollbarExtentEstimateAfterWheelScrolling [
+	<gtExample>
+	<return: #Number>
+	| list estimate |
+	list := self wheelScrollingKeepsThumbSizeForUnevenItems element children first.
+	estimate := list layout scrollbarExtentEstimate.
+	self assert: estimate equals: 18.0.
+	self
+		assert: estimate * list dataSource itemCount
+		equals: list computeVerticalScrollRange.
+	^ estimate
+]
+
+{ #category : #examples }
+BlInfiniteLinearLayoutExamples >> scrollbarExtentEstimateRefreshesAfterViewportResize [
+	<gtExample>
+	<return: #BlScripter>
+	| scripter list initialEstimate resizedEstimate |
+	scripter := self wheelScrollingKeepsThumbSizeForUnevenItems.
+	list := scripter element children first.
+	initialEstimate := list layout scrollbarExtentEstimate.
+	self assert: initialEstimate equals: 18.0.
+
+	scripter
+		doStep: [ :step | 
+			step
+				label: 'Measure a different width without resizing';
+				onBreadthFirstChildOfClass: BlInfiniteLinearLayoutExampleElement;
+				block: [ :target | 
+					target measure: (BlExtentMeasurementSpec atMost: 210 @ 240).
+					self assert: target layout width equals: 210.
+					self assert: target width equals: 200.
+					target computeVerticalScrollRange.
+					self assert: target layout scrollbarExtentEstimate equals: initialEstimate.
+					target requestLayout ] ].
+	scripter pulseUntilReady.
+	self assert: list layout scrollbarExtentEstimate equals: initialEstimate.
+
+	scripter
+		doStep: [ :step | 
+			step
+				label: 'Resize the list to a narrower width';
+				onBreadthFirstChildOfClass: BlInfiniteLinearLayoutExampleElement;
+				block: [ :target | target width: 180 ] ].
+	scripter pulseUntilReady.
+	self assert: list extent equals: 180 @ 240.
+	resizedEstimate := list layout scrollbarExtentEstimate.
+	self assert: resizedEstimate equals: 72.0.
+	^ scripter
+]
+
+{ #category : #examples }
 BlInfiniteLinearLayoutExamples >> scrollbarSeekRequestedBeforeLayout [
 	<gtExample>
 	<return: #BlScrollbarSeekRequestedEvent>

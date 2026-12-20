@@ -1449,9 +1449,11 @@ BlInfiniteElement >> onExitLayoutOrScroll [
 
 { #category : #layout }
 BlInfiniteElement >> onLayout: aBounds context: aBlElementBoundsUpdateContext [
+	(aBlElementBoundsUpdateContext hasExtentChangeFor: self)
+		ifTrue: [ self layout onViewportExtentChanged ].
 	self dispatchLayout.
 	firstLayoutComplete := true.
-	
+
 	self layout layoutIgnored: self context: aBlElementBoundsUpdateContext
 ]
 

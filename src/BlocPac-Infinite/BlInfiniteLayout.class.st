@@ -1057,6 +1057,11 @@ BlInfiniteLayout >> onSmoothScrollerStopped: aSmoothScroller [
 		ifTrue: [ smoothScroller := nil ]
 ]
 
+{ #category : #hooks }
+BlInfiniteLayout >> onViewportExtentChanged [
+	
+]
+
 { #category : #geometry }
 BlInfiniteLayout >> paddingBottom [
 	"Return bottom padding of an infinite element"

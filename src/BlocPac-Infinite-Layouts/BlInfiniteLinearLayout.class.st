@@ -16,7 +16,8 @@ Class {
 		'allowEndGap',
 		'seekDistance',
 		'seekItemExtent',
-		'seekReversed'
+		'seekReversed',
+		'scrollbarExtentEstimate'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -1047,7 +1048,12 @@ BlInfiniteLinearLayout >> onAnchorReady: anAnchorInfo firstLayoutItemDirection: 
 
 { #category : #scrolling }
 BlInfiniteLinearLayout >> onItemsChanged [
-	self state remove: #scrollbarExtentEstimate
+	scrollbarExtentEstimate := nil
+]
+
+{ #category : #hooks }
+BlInfiniteLinearLayout >> onViewportExtentChanged [
+	scrollbarExtentEstimate := nil
 ]
 
 { #category : #accessing }
@@ -1072,7 +1078,7 @@ BlInfiniteLinearLayout >> orientation: anInfiniteLayoutOrientation [
 	orientation := anInfiniteLayoutOrientation.
 	orientation reset.
 	orientation layout: self.
-	infiniteElement ifNotNil: [ self state remove: #scrollbarExtentEstimate ].
+	scrollbarExtentEstimate := nil.
 
 	self requestLayout
 ]
@@ -1417,7 +1423,7 @@ BlInfiniteLinearLayout >> scrollbarContentFitsFrom: firstChild to: lastChild [
 
 { #category : #private }
 BlInfiniteLinearLayout >> scrollbarEstimatedRangeInPixels [
-	| layoutStateForEstimate itemCount firstChild lastChild viewportGeometry availableSpace cachedEstimate itemExtent |
+	| layoutStateForEstimate itemCount firstChild lastChild availableSpace cachedItemExtent cachedRange itemExtent |
 	self hasChildren ifFalse: [ ^ 0.0 ].
 	layoutStateForEstimate := self state.
 	itemCount := layoutStateForEstimate itemCount.
@@ -1428,25 +1434,23 @@ BlInfiniteLinearLayout >> scrollbarEstimatedRangeInPixels [
 	availableSpace := orientation totalSpace max: 0.0.
 	(self scrollbarContentFitsFrom: firstChild to: lastChild)
 		ifTrue: [ (layoutStateForEstimate isPreLayout or: [ layoutStateForEstimate isMeasuring ])
-				ifFalse: [ layoutStateForEstimate remove: #scrollbarExtentEstimate ].
+				ifFalse: [ scrollbarExtentEstimate := nil ].
 			^ ((orientation decoratedEnd: lastChild)
 				- (orientation decoratedStart: firstChild) max: 0.0) min: availableSpace ].
-
-	viewportGeometry := {orientation class.
-			self width.
-			self height}.
-	cachedEstimate := layoutStateForEstimate at: #scrollbarExtentEstimate.
-	(cachedEstimate notNil
-		and: [ cachedEstimate key = viewportGeometry
-				and: [ cachedEstimate value * itemCount > availableSpace ] ])
-		ifTrue: [ ^ (cachedEstimate value * itemCount) asFloat ].
+	cachedItemExtent := scrollbarExtentEstimate.
+	cachedItemExtent
+		ifNotNil: [ cachedRange := cachedItemExtent * itemCount.
+			cachedRange > availableSpace ifTrue: [ ^ cachedRange asFloat ] ].
 	itemExtent := self scrollbarVisibleItemExtent
 			max: (availableSpace + 1.0) / itemCount.
 	(layoutStateForEstimate isPreLayout or: [ layoutStateForEstimate isMeasuring ])
-		ifFalse: [ layoutStateForEstimate
-				at: #scrollbarExtentEstimate
-				put: viewportGeometry -> itemExtent ].
+		ifFalse: [ scrollbarExtentEstimate := itemExtent ].
 	^ (itemExtent * itemCount) asFloat
+]
+
+{ #category : #accessing }
+BlInfiniteLinearLayout >> scrollbarExtentEstimate [
+	^ scrollbarExtentEstimate
 ]
 
 { #category : #private }
