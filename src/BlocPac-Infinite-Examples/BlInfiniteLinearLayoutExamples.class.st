@@ -116,6 +116,51 @@ BlInfiniteLinearLayoutExamples >> listScrolledToEnd [
 ]
 
 { #category : #examples }
+BlInfiniteLinearLayoutExamples >> scrollbarSeekRequestedBeforeLayout [
+	<gtExample>
+	<return: #BlScrollbarSeekRequestedEvent>
+	| list scrollbar container space scrollDistance travel clickPosition seekEvent |
+	list := BlInfiniteLinearLayoutExampleElement new
+			size: 200 @ 150;
+			items: 20;
+			itemConstraintsDo: [ :constraints | 
+				constraints horizontal matchParent.
+				constraints vertical exact: 50 ].
+	scrollbar := BlVerticalScrollbarElement new.
+	scrollbar attachTo: list.
+	container := BlElement new
+			size: 220 @ 150;
+			layout: BlLinearLayout horizontal;
+			addChild: list;
+			addChild: scrollbar.
+	space := BlScripterSpace new extent: 220 @ 150.
+	space addChild: container.
+	space pulse.
+
+	list
+		when: BlScrollbarSeekRequestedEvent
+		doOnce: [ :event | 
+			self assert: event source == scrollbar.
+			self assert: event target == list.
+			self assert: list layout hasPendingScrollPosition.
+			self assert: list computeVerticalScrollOffset equals: 0.0.
+			seekEvent := event ].
+	scrollDistance := list computeVerticalScrollRange
+			- list computeVerticalScrollExtent.
+	travel := scrollbar height - scrollbar thumb height.
+	clickPosition := scrollbar track boundsInSpace center x
+			@ (scrollbar boundsInSpace top + (travel / 2)).
+	BlSpace
+		simulateEvents: {BlMouseDownEvent primary position: clickPosition.
+				BlMouseUpEvent primary position: clickPosition}
+		on: scrollbar.
+	self assert: seekEvent notNil.
+	self
+		assert: (list computeVerticalScrollOffset closeTo: scrollDistance / 2 epsilon: 0.01).
+	^ seekEvent
+]
+
+{ #category : #examples }
 BlInfiniteLinearLayoutExamples >> scrollingUpReducesEndGap [
 	<gtExample>
 	<return: #BlInfiniteLinearLayoutExampleElement>
