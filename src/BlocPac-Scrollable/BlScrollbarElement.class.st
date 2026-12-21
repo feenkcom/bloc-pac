@@ -105,6 +105,16 @@ BlScrollbarElement >> disableClickToScroll [
 	self preventMouseEvents
 ]
 
+{ #category : #'private - event handling' }
+BlScrollbarElement >> forwardMouseWheelEvent: anEvent [
+	| target forwarded |
+	target := scrollable.
+	(target isNil or: [ self hasParent: target ]) ifTrue: [ ^ self ].
+	forwarded := anEvent copy.
+	target dispatchEvent: forwarded.
+	forwarded isConsumed ifTrue: [ anEvent consumed: true ]
+]
+
 { #category : #initialization }
 BlScrollbarElement >> initialize [
 	super initialize.
@@ -134,7 +144,10 @@ BlScrollbarElement >> initialize [
 			on: BlClickEvent
 			do: [ :anEvent | self scrollTo: anEvent localPosition ].
 
-	self addEventHandler: trackClickHandler.
+	self
+		addEventHandler: trackClickHandler;
+		when: BlMouseWheelEvent
+			do: [ :anEvent | self forwardMouseWheelEvent: anEvent ].
 
 	self track: self defaultTrack.
 	self thumb: self defaultThumb
