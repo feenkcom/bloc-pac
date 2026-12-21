@@ -152,6 +152,12 @@ BlInfiniteElement >> assertNotInLayoutOrScroll [
 		description: [ 'Can not change the structure of InfiniteElement during scrolling' ]
 ]
 
+{ #category : #scrolling }
+BlInfiniteElement >> beginScrollSeek [
+	layoutFrozen ifTrue: [ ^ false ].
+	^ self layout beginScrollSeek
+]
+
 { #category : #'api - scrolling' }
 BlInfiniteElement >> canScrollDown [
 	"Return true if an infinite element can be scrolled down"
@@ -192,6 +198,11 @@ BlInfiniteElement >> canScrollVertically [
 	<return: #Boolean>
 
 	^ self layout canScrollVertically
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> cancelPositionReveal [
+	self layout cancelPositionReveal
 ]
 
 { #category : #'private - positions' }
@@ -387,10 +398,10 @@ BlInfiniteElement >> dataSource [
 { #category : #accessing }
 BlInfiniteElement >> dataSource: aDataSource [
 	dataSource
-		ifNotNil: [
+		ifNotNil: [ self cancelPositionReveal.
 			dataSource removeEventHandler: dataSourceObserver.
 			dataSource onDetached: self ].
-	
+
 	dataSource := aDataSource.
 	dataSource addEventHandler: dataSourceObserver.
 	dataSource onAttached: self
@@ -704,16 +715,19 @@ BlInfiniteElement >> dispatchLayoutSecondStep [
 BlInfiniteElement >> dispatchLayoutThirdStep [
 	"The final step of the layout where we save the information about elements for animations,
 	trigger animations and do any necessary cleanup."
-	
+
+	| didItemCountChange |
 	self state assertLayoutStep: BlInfiniteLayoutStepFlags Animations.
 	self eatRequestLayout.
 	self onEnterLayoutOrScroll.
 	self state beStepStart.
-	
+
 	self state willRunSimpleAnimations
 		ifTrue: [ self dispatchLayoutThirdStepSimpleAnimations ].
-	
+
 	layout removeAndRecycleScrap.
+	didItemCountChange := self state previousLayoutItemCount
+			~= self state itemCount.
 	self state previousLayoutItemCount: self state itemCount.
 	dataSourceChangedAfterLayout := false.
 	self state runSimpleAnimations: false.
@@ -725,9 +739,10 @@ BlInfiniteElement >> dispatchLayoutThirdStep [
 	self onExitLayoutOrScroll.
 	self resumeRequestLayout: false.
 	infoStore clear.
-	
-	(self didChildPositionsRangeChange: layoutPositionsRange)
-		ifTrue: [ self dispatchOnScrolled: 0@0 ].
+
+	(didItemCountChange
+		or: [ self didChildPositionsRangeChange: layoutPositionsRange ])
+		ifTrue: [ self dispatchOnScrolled: 0 @ 0 ].
 	self recoverFocusFromState.
 	self resetFocusInfo
 ]
@@ -840,6 +855,11 @@ BlInfiniteElement >> elementRangeUpdate: aPositionStart itemCount: anItemCount p
 { #category : #accessing }
 BlInfiniteElement >> enableNestedScrolling [
 	nestedScrolling := true
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> endScrollSeek [
+	self layout endScrollSeek
 ]
 
 { #category : #'children - accessing' }
@@ -1068,7 +1088,9 @@ BlInfiniteElement >> initializeDataSource [
 
 { #category : #initialization }
 BlInfiniteElement >> initializeEventHandlers [
-
+	self
+		addEventFilterOn: BlMouseWheelEvent
+		do: [ :anEvent | self onPositionRevealMouseWheel: anEvent ].
 	self addEventHandler: self defaultMouseScrollEventHandler
 ]
 
@@ -1427,9 +1449,11 @@ BlInfiniteElement >> onExitLayoutOrScroll [
 
 { #category : #layout }
 BlInfiniteElement >> onLayout: aBounds context: aBlElementBoundsUpdateContext [
+	(aBlElementBoundsUpdateContext hasExtentChangeFor: self)
+		ifTrue: [ self layout onViewportExtentChanged ].
 	self dispatchLayout.
 	firstLayoutComplete := true.
-	
+
 	self layout layoutIgnored: self context: aBlElementBoundsUpdateContext
 ]
 
@@ -1503,6 +1527,20 @@ BlInfiniteElement >> onMeasureCustom: anExtentMeasurementSpec [
 	layout measure: self with: anExtentMeasurementSpec.
 	self resumeRequestLayout: false.
 	self state isPreLayout: false
+]
+
+{ #category : #'event handling' }
+BlInfiniteElement >> onPositionRevealMouseWheel: anEvent [
+	anEvent vector isZero ifTrue: [ ^ self ].
+	(anEvent isPrimarilyHorizontal
+		ifTrue: [ self canScrollHorizontally ]
+		ifFalse: [ self canScrollVertically ]) ifTrue: [ self cancelPositionReveal ]
+]
+
+{ #category : #'hooks - children' }
+BlInfiniteElement >> onRemovedFromSceneGraph [
+	self cancelPositionReveal.
+	super onRemovedFromSceneGraph
 ]
 
 { #category : #'hooks - scrolling' }
@@ -1718,6 +1756,14 @@ BlInfiniteElement >> resumeRequestLayout: shouldPerformLayout [
 	eatRequestLayoutCounter := eatRequestLayoutCounter - 1
 ]
 
+{ #category : #scrolling }
+BlInfiniteElement >> revealPosition: aPosition smooth: shouldAnimate [
+	self
+		scrollToPosition: aPosition
+		snap: BlInfiniteSnapStrategy any
+		smooth: shouldAnimate
+]
+
 { #category : #'private - focus' }
 BlInfiniteElement >> saveFocusInfo [
 	"I save information of currently focused element in the state.
@@ -1879,6 +1925,20 @@ BlInfiniteElement >> scrollToPosition: aPosition offset: anOffset [
 	self awakenScrollBars
 ]
 
+{ #category : #scrolling }
+BlInfiniteElement >> scrollToPosition: aPosition snap: aSnapStrategy smooth: shouldAnimate [
+	(self isLayoutFrozen or: [ dataSource isNil ]) ifTrue: [ ^ self ].
+	(aPosition between: 1 and: dataSource itemCount) ifFalse: [ ^ self ].
+
+	self cancelPositionReveal.
+	self stopScroll.
+	self layout
+		scrollToPosition: aPosition
+		snap: aSnapStrategy
+		smooth: shouldAnimate.
+	shouldAnimate ifFalse: [ self awakenScrollBars ]
+]
+
 { #category : #'api - scrolling' }
 BlInfiniteElement >> scrollVerticallyBy: aNumber [
 	"Scroll vertically by aNumber and return the distance traveled.
@@ -1886,6 +1946,11 @@ BlInfiniteElement >> scrollVerticallyBy: aNumber [
 	<return: #Number>
 
 	^ self layout scrollVerticallyBy: aNumber
+]
+
+{ #category : #scrolling }
+BlInfiniteElement >> seekToFraction: aFraction [
+	self layout seekToFraction: aFraction
 ]
 
 { #category : #'children - add/remove' }

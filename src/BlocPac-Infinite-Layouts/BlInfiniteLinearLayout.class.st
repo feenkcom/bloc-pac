@@ -11,7 +11,13 @@ Class {
 		'smoothScrollbarEnabled',
 		'pendingScrollPosition',
 		'pendingScrollPositionOffset',
-		'anchorInfo'
+		'anchorInfo',
+		'pendingSnapStrategy',
+		'allowEndGap',
+		'seekDistance',
+		'seekItemExtent',
+		'seekReversed',
+		'scrollbarExtentEstimate'
 	],
 	#category : #'BlocPac-Infinite-Layouts-Linear'
 }
@@ -31,6 +37,36 @@ BlInfiniteLinearLayout class >> vertical [
 	^ self new beVertical
 ]
 
+{ #category : #private }
+BlInfiniteLinearLayout >> alignPendingScrollIn: anOffsetSpace [
+	| aSnapStrategy anElement anOrientation aDelta |
+	aSnapStrategy := self pendingSnapStrategy.
+	(aSnapStrategy isNone or: [ self state isPreLayout ])
+		ifTrue: [ ^ anOffsetSpace ].
+	anElement := self childAtPosition: pendingScrollPosition.
+	anElement ifNil: [ ^ anOffsetSpace ].
+
+	anOrientation := self orientation.
+	aDelta := anOrientation deltaToSnap: anElement using: aSnapStrategy.
+	(self scrollBy: aDelta negated) isZero ifTrue: [ ^ anOffsetSpace ].
+
+	^ (anOrientation decoratedStart: self childClosestToStart)
+		@ (anOrientation decoratedEnd: self childClosestToEnd)
+]
+
+{ #category : #accessing }
+BlInfiniteLinearLayout >> allowEndGap: aBoolean [
+	self assertNotInLayoutOrScroll.
+	self allowsEndGap = aBoolean ifTrue: [ ^ self ].
+	allowEndGap := aBoolean.
+	self requestLayout
+]
+
+{ #category : #testing }
+BlInfiniteLinearLayout >> allowsEndGap [
+	^ allowEndGap == true
+]
+
 { #category : #orientation }
 BlInfiniteLinearLayout >> beHorizontal [
 	self orientation: BlInfiniteHorizontalOrientation new
@@ -39,6 +75,22 @@ BlInfiniteLinearLayout >> beHorizontal [
 { #category : #orientation }
 BlInfiniteLinearLayout >> beVertical [
 	self orientation: BlInfiniteVerticalOrientation new
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> beginScrollSeek [
+	| itemCount hiddenItems hiddenItemCount |
+	self endScrollSeek.
+	itemCount := self state itemCount.
+	itemCount isZero ifTrue: [ ^ false ].
+	self computeScrollRange <= self computeScrollExtent ifTrue: [ ^ false ].
+	hiddenItems := self scrollbarHiddenItems.
+	hiddenItemCount := hiddenItems x + hiddenItems y.
+	hiddenItemCount isZero ifTrue: [ ^ false ].
+	seekItemExtent := self scrollbarEstimatedRangeInPixels / itemCount.
+	seekDistance := hiddenItemCount * seekItemExtent.
+	seekReversed := shouldReverseLayout.
+	^ true
 ]
 
 { #category : #'scrolling - testing' }
@@ -55,6 +107,12 @@ BlInfiniteLinearLayout >> canScrollVertically [
 	<return: #Boolean>
 
 	^ self orientation isVertical
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> cancelPositionReveal [
+	self pendingSnapStrategy isNone ifFalse: [ self clearPendingScrollPosition ].
+	super cancelPositionReveal
 ]
 
 { #category : #'children - accessing' }
@@ -100,6 +158,13 @@ BlInfiniteLinearLayout >> childClosestToStart [
 	^ self childAt: (shouldReverseLayout
 		ifTrue: [ self childrenCount ]
 		ifFalse: [ 1 ])
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> clearPendingScrollPosition [
+	pendingScrollPosition := NoPosition.
+	pendingScrollPositionOffset := self class invalidOffset.
+	pendingSnapStrategy := BlInfiniteSnapStrategy none
 ]
 
 { #category : #layout }
@@ -180,79 +245,34 @@ BlInfiniteLinearLayout >> computeHorizontalScrollRange [
 { #category : #'private - scrolling' }
 BlInfiniteLinearLayout >> computeScrollExtent [
 	<return: #Number>
-	| anExtent startElement endElement |
-	self hasChildren ifFalse: [ ^ 0 ].
-
-	startElement := self
-			findFirstVisibleChildClosestToStartCompletelyVisible: smoothScrollbarEnabled not
-			acceptPartiallyVisible: true.
-	endElement := self
-			findFirstVisibleChildClosestToEndCompletelyVisible: smoothScrollbarEnabled not
-			acceptPartiallyVisible: true.
-
-	anExtent := (orientation decoratedEnd: endElement)
-			- (orientation decoratedStart: startElement).
-
-	^ orientation totalSpace min: anExtent
+	| pixelRange pixelExtent |
+	pixelRange := self scrollbarEstimatedRangeInPixels.
+	pixelRange isZero ifTrue: [ ^ 0 ].
+	pixelExtent := pixelRange min: (orientation totalSpace max: 0.0).
+	^ smoothScrollbarEnabled
+		ifTrue: [ pixelExtent ]
+		ifFalse: [ pixelExtent / pixelRange * self state itemCount ]
 ]
 
 { #category : #'private - scrolling' }
 BlInfiniteLinearLayout >> computeScrollOffset [
 	<return: #Number>
-	| startPosition endPosition minPosition maxPosition itemsBefore laidOutArea itemRange avgSizePerRow startElement endElement |
+	| scrollDistance hiddenItems |
 	self hasChildren ifFalse: [ ^ 0 ].
-
-	startElement := self
-			findFirstVisibleChildClosestToStartCompletelyVisible: smoothScrollbarEnabled not
-			acceptPartiallyVisible: true.
-	endElement := self
-			findFirstVisibleChildClosestToEndCompletelyVisible: smoothScrollbarEnabled not
-			acceptPartiallyVisible: true.
-
-	startPosition := self childPositionOf: startElement.
-	endPosition := self childPositionOf: endElement.
-
-	minPosition := startPosition min: endPosition.
-	maxPosition := startPosition max: endPosition.
-
-	itemsBefore := 0
-			max: (shouldReverseLayout
-					ifTrue: [ self state itemCount - maxPosition - 1 ]
-					ifFalse: [ minPosition - 1 ]).
-
-	smoothScrollbarEnabled ifFalse: [ ^ itemsBefore ].
-
-	laidOutArea := ((orientation decoratedEnd: endElement)
-			- (orientation decoratedStart: startElement)) abs.
-	itemRange := (startPosition - endPosition) abs + 1.
-	avgSizePerRow := (laidOutArea / itemRange) asFloat.
-
-	^ itemsBefore * avgSizePerRow
-		+ (orientation startWithPadding - (orientation decoratedStart: startElement))
+	scrollDistance := self computeScrollRange - self computeScrollExtent.
+	scrollDistance <= 0 ifTrue: [ ^ 0 ].
+	hiddenItems := self scrollbarHiddenItems.
+	hiddenItems x isZero ifTrue: [ ^ 0 ].
+	^ hiddenItems x / (hiddenItems x + hiddenItems y) * scrollDistance
 ]
 
 { #category : #'private - scrolling' }
 BlInfiniteLinearLayout >> computeScrollRange [
 	<return: #Number>
-	| laidOutArea startElement endElement laidOutRange |
 	self hasChildren ifFalse: [ ^ 0 ].
-
-	smoothScrollbarEnabled ifFalse: [ ^ self state itemCount ].
-
-	startElement := self
-			findFirstVisibleChildClosestToStartCompletelyVisible: smoothScrollbarEnabled not
-			acceptPartiallyVisible: true.
-	endElement := self
-			findFirstVisibleChildClosestToEndCompletelyVisible: smoothScrollbarEnabled not
-			acceptPartiallyVisible: true.
-
-	laidOutArea := (orientation decoratedEnd: endElement)
-			- (orientation decoratedStart: startElement).
-
-	laidOutRange := ((self childPositionOf: startElement)
-			- (self childPositionOf: endElement)) abs + 1.
-
-	^ (laidOutArea / laidOutRange * self state itemCount) asFloat
+	^ smoothScrollbarEnabled
+		ifTrue: [ self scrollbarEstimatedRangeInPixels ]
+		ifFalse: [ self state itemCount ]
 ]
 
 { #category : #scrolling }
@@ -336,6 +356,13 @@ BlInfiniteLinearLayout >> defaultSmoothScroller [
 { #category : #initialization }
 BlInfiniteLinearLayout >> defaultStackFromEnd [
 	^ false
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> endScrollSeek [
+	seekDistance := nil.
+	seekItemExtent := nil.
+	seekReversed := nil
 ]
 
 { #category : #'layout - geometry' }
@@ -537,30 +564,17 @@ BlInfiniteLinearLayout >> firstReferenceChildIn: aBlInfiniteRecycler state: aBlI
 
 { #category : #layout }
 BlInfiniteLinearLayout >> fixLayoutEndGap: anOffset offsetChildren: canOffsetChildren [
-	| anEndOffset aGap aFixOffset |
-	
-	anEndOffset := anOffset.
-	aGap := self orientation endWithPadding - anEndOffset.
-	aFixOffset := 0.
-	
-	aGap > 0
-		"check if we should fix this gap."
-		ifTrue: [ aFixOffset := (self scrollBy: aGap negated) negated ]
-		"nothing to fix, return"
-		ifFalse: [ ^ 0 ].
-	
-	"move offset according to scroll amount"
-	anEndOffset := anEndOffset + aFixOffset.
-	
+	| aGap aFixOffset |
+	aGap := self orientation endWithPadding - anOffset.
+	aGap > 0 ifFalse: [ ^ 0 ].
+	(canOffsetChildren not and: [ self shouldKeepEndGapAt: anOffset ])
+		ifTrue: [ ^ 0 ].
+	aFixOffset := (self scrollBy: aGap negated) negated.
 	canOffsetChildren
-		ifTrue: [ 
-			"re-calculate gap, see if we could fix it"
-			aGap := self orientation endWithPadding - anEndOffset.
+		ifTrue: [ aGap := self orientation endWithPadding - (anOffset + aFixOffset).
 			aGap > 0
-				ifTrue: [
-					self orientation moveChildrenBy: aGap.
+				ifTrue: [ self orientation moveChildrenBy: aGap.
 					^ aFixOffset + aGap ] ].
-	
 	^ aFixOffset
 ]
 
@@ -609,19 +623,16 @@ BlInfiniteLinearLayout >> hasPendingScrollPositionOffset [
 { #category : #initialization }
 BlInfiniteLinearLayout >> initialize [
 	super initialize.
-	
+
 	self orientation: self defaultOrientation.
 	self reverseLayout: self defaultReverseLayout.
 	self stackFromEnd: self defaultStackFromEnd.
 	layoutState := self defaultLayoutState.
 	anchorInfo := self defaultAnchorInfo.
-	smoothScrollbarEnabled := self defaultSmoothScrollbarEnabled.
-	
-	"Initialize cache inst.vars"
+	smoothScrollbarEnabled := self defaultSmoothScrollbarEnabled.	"Initialize cache inst.vars"
 	lastStackFromEnd := false.
 	shouldReverseLayout := false.
-	pendingScrollPosition := NoPosition.
-	pendingScrollPositionOffset := self class invalidOffset
+	self clearPendingScrollPosition
 ]
 
 { #category : #testing }
@@ -824,34 +835,32 @@ BlInfiniteLinearLayout >> layoutChildrenIn: aBlInfiniteRecycler state: aBlInfini
 			3) fill towards end, stacking from top
 			4) scroll to fulfill requirements like stack from bottom.
 				create layout state"
-	| anExtraSpace anOffsetSpace |
-	
-	(self hasPendingScrollPosition
-		and: [ aBlInfiniteState itemCount isZero ])
-			ifTrue: [ ^ self removeAndRecycleAllChildrenIn: aBlInfiniteRecycler ].
 
-	layoutState allowRecycling: false.
-	"resolve layout direction"
-	self resolveShouldLayoutReverse.
-	
-	"prepare and update anchor"
-	self prepareAnchorInfo: anchorInfo recycler: aBlInfiniteRecycler state: aBlInfiniteState.
-	
-	"Initialize anchor and compute position + coordinate"
+	| anExtraSpace anOffsetSpace |
+	(self hasPendingScrollPosition and: [ aBlInfiniteState itemCount isZero ])
+		ifTrue: [ ^ self removeAndRecycleAllChildrenIn: aBlInfiniteRecycler ].
+
+	layoutState allowRecycling: false.	"resolve layout direction"
+	self resolveShouldLayoutReverse.	"prepare and update anchor"
+	self
+		prepareAnchorInfo: anchorInfo
+		recycler: aBlInfiniteRecycler
+		state: aBlInfiniteState.	"Initialize anchor and compute position + coordinate"
 	anExtraSpace := self computeExtraLayoutSpace.
-	
+
 	self detachAndScrapAttachedChildren.
 	layoutState isInfinite: self resolveIsInfinite.
 	layoutState isPreLayout: self state isPreLayout.
 
 	anOffsetSpace := self layoutChildrenFill: anExtraSpace.
 	anOffsetSpace := self layoutChildrenFixGaps: anOffsetSpace.
+	anOffsetSpace := self alignPendingScrollIn: anOffsetSpace.
 	self layoutChildrenForPredictiveAnimations: anOffsetSpace.
-	
+
 	self state isPreLayout
 		ifTrue: [ anchorInfo reset ]
 		ifFalse: [ self orientation layoutCompleted ].
-		
+
 	lastStackFromEnd := stackFromEnd.
 	self validateChildrenOrder
 ]
@@ -1008,11 +1017,8 @@ BlInfiniteLinearLayout >> layoutChunkMeasureVertical: anElement result: aResult 
 BlInfiniteLinearLayout >> layoutCompleted [
 	super layoutCompleted.
 
-	(infiniteElement notNil
-		and: [ infiniteElement bounds extent > (0 @ 0) ])
-		ifTrue: [
-			pendingScrollPosition := NoPosition.
-			pendingScrollPositionOffset := self class invalidOffset ].
+	(infiniteElement notNil and: [ infiniteElement bounds extent > (0 @ 0) ])
+		ifTrue: [ self clearPendingScrollPosition ].
 
 	anchorInfo reset
 ]
@@ -1040,6 +1046,16 @@ BlInfiniteLinearLayout >> onAnchorReady: anAnchorInfo firstLayoutItemDirection: 
 	Extending class can setup accordingly or even update anchor info if necessary."
 ]
 
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> onItemsChanged [
+	scrollbarExtentEstimate := nil
+]
+
+{ #category : #hooks }
+BlInfiniteLinearLayout >> onViewportExtentChanged [
+	scrollbarExtentEstimate := nil
+]
+
 { #category : #accessing }
 BlInfiniteLinearLayout >> orientation [
 	<return: #BlInfiniteLayoutOrientation>
@@ -1062,8 +1078,14 @@ BlInfiniteLinearLayout >> orientation: anInfiniteLayoutOrientation [
 	orientation := anInfiniteLayoutOrientation.
 	orientation reset.
 	orientation layout: self.
+	scrollbarExtentEstimate := nil.
 
 	self requestLayout
+]
+
+{ #category : #accessing }
+BlInfiniteLinearLayout >> pendingSnapStrategy [
+	^ pendingSnapStrategy ifNil: [ pendingSnapStrategy := BlInfiniteSnapStrategy none ]
 ]
 
 { #category : #'private - layout anchor' }
@@ -1338,7 +1360,8 @@ BlInfiniteLinearLayout >> scrollHorizontallyBy: aNumber [
 BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource [
 	"Scroll the InfiniteELement to make the datasource position visible.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
-	
+
+	pendingSnapStrategy := BlInfiniteSnapStrategy none.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := self class invalidOffset.
 
@@ -1352,10 +1375,26 @@ BlInfiniteLinearLayout >> scrollToPosition: aPositionInDataSource offset: anOffs
 	sending ===scrollToPosition: 10 offset: 20=== will layout such that 10th item's
 	bottom is 20 pixels above the InfiniteElement's bottom.
 	Note: scroll position change will not be reflected until the next layout cycle (space pulse)"
-	
+
+	pendingSnapStrategy := BlInfiniteSnapStrategy none.
 	pendingScrollPosition := aPositionInDataSource.
 	pendingScrollPositionOffset := anOffset.
 
+	self requestLayout
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> scrollToPosition: aPosition snap: aSnapStrategy smooth: shouldAnimate [
+	(shouldAnimate and: [ self hasChildren ])
+		ifTrue: [ ^ self
+				startSmoothScroll: (BlInfinitePositionRevealScroller new
+						targetPosition: aPosition;
+						snapStrategy: aSnapStrategy;
+						yourself) ].
+
+	pendingScrollPosition := aPosition.
+	pendingScrollPositionOffset := self class invalidOffset.
+	pendingSnapStrategy := aSnapStrategy.
 	self requestLayout
 ]
 
@@ -1368,6 +1407,137 @@ BlInfiniteLinearLayout >> scrollVerticallyBy: aNumber [
 		ifTrue: [ ^ 0 ].
 
 	^ self scrollBy: aNumber
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> scrollbarContentFitsFrom: firstChild to: lastChild [
+	| itemCount firstPosition lastPosition |
+	itemCount := self state itemCount.
+	firstPosition := shouldReverseLayout ifTrue: [ itemCount ] ifFalse: [ 1 ].
+	lastPosition := shouldReverseLayout ifTrue: [ 1 ] ifFalse: [ itemCount ].
+	^ (self childPositionOf: firstChild) = firstPosition
+		and: [ (self childPositionOf: lastChild) = lastPosition
+				and: [ (orientation decoratedStart: firstChild) >= orientation startWithPadding
+						and: [ (orientation decoratedEnd: lastChild) <= orientation endWithPadding ] ] ]
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> scrollbarEstimatedRangeInPixels [
+	| layoutStateForEstimate itemCount firstChild lastChild availableSpace cachedItemExtent cachedRange itemExtent |
+	self hasChildren ifFalse: [ ^ 0.0 ].
+	layoutStateForEstimate := self state.
+	itemCount := layoutStateForEstimate itemCount.
+	itemCount isZero ifTrue: [ ^ 0.0 ].
+	firstChild := self childClosestToStart.
+	lastChild := self childClosestToEnd.
+	(firstChild isNil or: [ lastChild isNil ]) ifTrue: [ ^ 0.0 ].
+	availableSpace := orientation totalSpace max: 0.0.
+	(self scrollbarContentFitsFrom: firstChild to: lastChild)
+		ifTrue: [ (layoutStateForEstimate isPreLayout or: [ layoutStateForEstimate isMeasuring ])
+				ifFalse: [ scrollbarExtentEstimate := nil ].
+			^ ((orientation decoratedEnd: lastChild)
+				- (orientation decoratedStart: firstChild) max: 0.0) min: availableSpace ].
+	cachedItemExtent := scrollbarExtentEstimate.
+	cachedItemExtent
+		ifNotNil: [ cachedRange := cachedItemExtent * itemCount.
+			cachedRange > availableSpace ifTrue: [ ^ cachedRange asFloat ] ].
+	itemExtent := self scrollbarVisibleItemExtent
+			max: (availableSpace + 1.0) / itemCount.
+	(layoutStateForEstimate isPreLayout or: [ layoutStateForEstimate isMeasuring ])
+		ifFalse: [ scrollbarExtentEstimate := itemExtent ].
+	^ (itemExtent * itemCount) asFloat
+]
+
+{ #category : #accessing }
+BlInfiniteLinearLayout >> scrollbarExtentEstimate [
+	^ scrollbarExtentEstimate
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> scrollbarFractionOf: anElement clippedBy: aClippedExtent [
+	| itemExtent |
+	itemExtent := (orientation decoratedEnd: anElement)
+			- (orientation decoratedStart: anElement).
+	itemExtent <= 0 ifTrue: [ ^ 0.0 ].
+	^ (aClippedExtent / itemExtent max: 0.0) min: 1.0
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> scrollbarHiddenItems [
+	| firstChild lastChild firstPosition lastPosition itemCount before after clippedStart clippedEnd |
+	self hasChildren ifFalse: [ ^ 0.0 @ 0.0 ].
+	firstChild := self
+			findFirstVisibleChildClosestToStartCompletelyVisible: false
+			acceptPartiallyVisible: true.
+	lastChild := self
+			findFirstVisibleChildClosestToEndCompletelyVisible: false
+			acceptPartiallyVisible: true.
+	(firstChild isNil or: [ lastChild isNil ]) ifTrue: [ ^ 0.0 @ 0.0 ].
+	firstPosition := self childPositionOf: firstChild.
+	lastPosition := self childPositionOf: lastChild.
+	itemCount := self state itemCount.
+	before := shouldReverseLayout
+			ifTrue: [ itemCount - firstPosition ]
+			ifFalse: [ firstPosition - 1 ].
+	after := shouldReverseLayout
+			ifTrue: [ lastPosition - 1 ]
+			ifFalse: [ itemCount - lastPosition ].
+	clippedStart := orientation startWithPadding
+			- (orientation decoratedStart: firstChild).
+	clippedEnd := (orientation decoratedEnd: lastChild)
+			- orientation endWithPadding.
+	^ ((before max: 0)
+		+ (self scrollbarFractionOf: firstChild clippedBy: clippedStart))
+		@ ((after max: 0) + (self scrollbarFractionOf: lastChild clippedBy: clippedEnd))
+]
+
+{ #category : #private }
+BlInfiniteLinearLayout >> scrollbarVisibleItemExtent [
+	| firstChild lastChild itemCount contentExtent |
+	firstChild := self
+			findFirstVisibleChildClosestToStartCompletelyVisible: false
+			acceptPartiallyVisible: true.
+	lastChild := self
+			findFirstVisibleChildClosestToEndCompletelyVisible: false
+			acceptPartiallyVisible: true.
+	(firstChild isNil or: [ lastChild isNil ]) ifTrue: [ ^ 0.0 ].
+	itemCount := ((self childPositionOf: firstChild)
+			- (self childPositionOf: lastChild)) abs + 1.
+	contentExtent := (orientation decoratedEnd: lastChild)
+			- (orientation decoratedStart: firstChild).
+	^ contentExtent / itemCount
+]
+
+{ #category : #scrolling }
+BlInfiniteLinearLayout >> seekToFraction: aFraction [
+	| fraction currentItemCount itemOffset precedingItems itemPosition target itemExtent |
+	seekItemExtent ifNil: [ ^ self ].
+	currentItemCount := infiniteElement dataSource itemCount.
+	currentItemCount isZero ifTrue: [ ^ self ].
+	fraction := (aFraction max: 0.0) min: 1.0.
+	seekReversed ifTrue: [ fraction := 1.0 - fraction ].
+	fraction = 1.0
+		ifTrue: [ ^ infiniteElement scrollToPosition: currentItemCount offset: 0 ].
+	itemOffset := fraction * seekDistance / seekItemExtent.
+	precedingItems := itemOffset floor.
+	itemPosition := precedingItems + 1 min: currentItemCount.
+	target := self childAtPosition: itemPosition.
+	itemExtent := target
+			ifNil: [ seekItemExtent ]
+			ifNotNil: [ (orientation decoratedEnd: target) - (orientation decoratedStart: target) ].
+	infiniteElement
+		scrollToPosition: itemPosition
+		offset: ((itemOffset - precedingItems) * itemExtent) negated
+]
+
+{ #category : #'private - layout' }
+BlInfiniteLinearLayout >> shouldKeepEndGapAt: anEndOffset [
+	self allowsEndGap ifFalse: [ ^ false ].
+	(self hasPendingScrollPosition or: [ self state hasTargetScrollPosition ])
+		ifTrue: [ ^ false ].
+	self state didStructureChange ifTrue: [ ^ false ].
+	^ self orientation totalSpaceChange isZero
+		and: [ anEndOffset > self orientation startWithPadding ]
 ]
 
 { #category : #testing }
@@ -1505,35 +1675,25 @@ BlInfiniteLinearLayout >> updateAnchorFromChildren: anAnchorInfo recycler: aBlIn
 BlInfiniteLinearLayout >> updateAnchorFromPendingData: anAnchorInfo state: aBlInfiniteState [
 	"If there is a pending scroll position, updates the anchor info from that data and returns true.
 	false otherwise"
+
 	<return: #Boolean>
-
 	(aBlInfiniteState isPreLayout or: [ self hasPendingScrollPosition not ])
-		ifTrue: [ ^ false ].
-	
-	"validate scroll position"
+		ifTrue: [ ^ false ].	"validate scroll position"
 	(pendingScrollPosition between: 1 and: aBlInfiniteState itemCount)
-		ifFalse: [ 
-			pendingScrollPosition := NoPosition.
-			pendingScrollPositionOffset := self class invalidOffset.
-			^ false ].
-
-	"if child is visible, try to make it a reference child and ensure it is fully visible.
+		ifFalse: [ self clearPendingScrollPosition.
+			^ false ].	"if child is visible, try to make it a reference child and ensure it is fully visible.
 	if child is not visible, align it depending on its virtual position."
 	anAnchorInfo position: pendingScrollPosition.
-	
+
 	pendingScrollPositionOffset = self class invalidOffset
-		ifTrue: [ 
-			self updateAnchorFromPendingDataInvalidOffset: anAnchorInfo.
-			^ true ].
-	
-	"override layout from end values for consistency"
-	anAnchorInfo layoutFromEnd: shouldReverseLayout.
-	
-	"if this changes, we should update prepareForDrop as well"
-	anAnchorInfo coordinate: (shouldReverseLayout
-		ifTrue: [ self orientation endWithPadding - pendingScrollPositionOffset ]
-		ifFalse: [ self orientation startWithPadding + pendingScrollPositionOffset ]).
-	
+		ifTrue: [ self updateAnchorFromPendingDataInvalidOffset: anAnchorInfo.
+			^ true ].	"override layout from end values for consistency"
+	anAnchorInfo layoutFromEnd: shouldReverseLayout.	"if this changes, we should update prepareForDrop as well"
+	anAnchorInfo
+		coordinate: (shouldReverseLayout
+				ifTrue: [ self orientation endWithPadding - pendingScrollPositionOffset ]
+				ifFalse: [ self orientation startWithPadding + pendingScrollPositionOffset ]).
+
 	^ true
 ]
 
