@@ -171,7 +171,7 @@ BlInfiniteLinearLayoutExamples >> scrollbarExtentEstimateRefreshesAfterViewportR
 BlInfiniteLinearLayoutExamples >> scrollbarSeekRequestedBeforeLayout [
 	<gtExample>
 	<return: #BlScrollbarSeekRequestedEvent>
-	| list scrollbar container space scrollDistance travel clickPosition seekEvent |
+	| list scrollbar container space scrollDistance pressPosition seekEvent |
 	list := BlInfiniteLinearLayoutExampleElement new
 			size: 200 @ 150;
 			items: 20;
@@ -199,16 +199,16 @@ BlInfiniteLinearLayoutExamples >> scrollbarSeekRequestedBeforeLayout [
 			seekEvent := event ].
 	scrollDistance := list computeVerticalScrollRange
 			- list computeVerticalScrollExtent.
-	travel := scrollbar height - scrollbar thumb height.
-	clickPosition := scrollbar track boundsInSpace center x
-			@ (scrollbar boundsInSpace top + (travel / 2)).
-	BlSpace
-		simulateEvents: {BlMouseDownEvent primary position: clickPosition.
-				BlMouseUpEvent primary position: clickPosition}
+	pressPosition := scrollbar track bounds inSpace center.
+	[ BlSpace
+		simulateEvents: {BlMouseDownEvent primary position: pressPosition}
 		on: scrollbar.
 	self assert: seekEvent notNil.
 	self
-		assert: (list computeVerticalScrollOffset closeTo: scrollDistance / 2 epsilon: 0.01).
+		assert: (list computeVerticalScrollOffset closeTo: scrollDistance / 2 epsilon: 0.01) ]
+		ensure: [ BlSpace
+				simulateEvents: {BlMouseUpEvent primary position: pressPosition}
+				on: scrollbar ].
 	^ seekEvent
 ]
 

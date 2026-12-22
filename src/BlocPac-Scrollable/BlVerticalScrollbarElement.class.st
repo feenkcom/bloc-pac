@@ -42,6 +42,12 @@ BlVerticalScrollbarElement >> defaultTrack [
 ]
 
 { #category : #private }
+BlVerticalScrollbarElement >> dragThumbTo: aPoint [
+	isSeeking ifFalse: [ ^ super dragThumbTo: aPoint ].
+	self seekThumbTo: aPoint
+]
+
+{ #category : #private }
 BlVerticalScrollbarElement >> endSeeking [
 	| aScrollable |
 	isSeeking ifFalse: [ ^ self ].
@@ -76,12 +82,6 @@ BlVerticalScrollbarElement >> onDragEnded [
 BlVerticalScrollbarElement >> onDragStarted [
 	super onDragStarted.
 	self beginSeeking ifTrue: [ dragPosition := thumb position ]
-]
-
-{ #category : #'event handling' }
-BlVerticalScrollbarElement >> onDragged: anEvent [
-	isSeeking ifFalse: [ ^ super onDragged: anEvent ].
-	self seekThumbTo: anEvent newPosition
 ]
 
 { #category : #'private - scrolling' }

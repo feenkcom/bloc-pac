@@ -12,12 +12,21 @@ Class {
 		'pullDragHandler',
 		'track',
 		'scrollHandler',
-		'trackClickHandler',
 		'alwaysVisible',
-		'extentHandler'
+		'extentHandler',
+		'trackClickHandlers'
 	],
 	#category : #'BlocPac-Scrollable-Core'
 }
+
+{ #category : #'private - event handling' }
+BlScrollbarElement >> acceptsTrackPress: anEvent [
+	| target |
+	(self isAttachedToScrollable and: [ anEvent primaryButtonPressed ])
+		ifFalse: [ ^ false ].
+	target := anEvent target.
+	^ target == self or: [ target == track or: [ target hasParent: track ] ]
+]
 
 { #category : #'api - scrollbar' }
 BlScrollbarElement >> attachTo: aTBlScrollable [
@@ -101,8 +110,25 @@ BlScrollbarElement >> disableClickToScroll [
 	In some applications, such as pager, it may be desirable to have a logical
 	scrolling rather than pixel based."
 
-	self removeEventHandler: trackClickHandler.
+	trackClickHandlers do: [ :aHandler | self removeEventHandler: aHandler ].
 	self preventMouseEvents
+]
+
+{ #category : #private }
+BlScrollbarElement >> dragThumbTo: aPoint [
+	self isAttachedToScrollable ifFalse: [ ^ self ].
+	dragPosition ifNil: [ dragPosition := thumb position ].
+	self scrollTo: aPoint
+]
+
+{ #category : #'private - event handling' }
+BlScrollbarElement >> forwardMouseWheelEvent: anEvent [
+	| target forwarded |
+	target := scrollable.
+	(target isNil or: [ self hasParent: target ]) ifTrue: [ ^ self ].
+	forwarded := anEvent copy.
+	target dispatchEvent: forwarded.
+	forwarded isConsumed ifTrue: [ anEvent consumed: true ]
 ]
 
 { #category : #initialization }
@@ -130,11 +156,19 @@ BlScrollbarElement >> initialize [
 			on: BlPullEvent
 			do: [ :anEvent | self onDragged: anEvent ].
 	pullEndHandler := BlEventHandler on: BlPullEndEvent do: [ self onDragEnded ].
-	trackClickHandler := BlEventHandler
-			on: BlClickEvent
-			do: [ :anEvent | self scrollTo: anEvent localPosition ].
-
-	self addEventHandler: trackClickHandler.
+	trackClickHandlers := {BlEventHandler
+				on: BlMouseDownEvent
+				do: [ :anEvent | self onTrackMouseDown: anEvent ].
+			BlEventHandler
+				on: BlDragStartEvent
+				do: [ :anEvent | self onTrackDragStarted: anEvent ]}.
+	trackClickHandlers do: [ :aHandler | self addEventHandler: aHandler ].
+	self
+		when: BlDragEvent do: [ :anEvent | self onTrackDragged: anEvent ];
+		when: BlDragEndEvent
+			do: [ :anEvent | anEvent gestureSource == self ifTrue: [ self onDragEnded ] ];
+		when: BlMouseWheelEvent
+			do: [ :anEvent | self forwardMouseWheelEvent: anEvent ].
 
 	self track: self defaultTrack.
 	self thumb: self defaultThumb
@@ -157,13 +191,7 @@ BlScrollbarElement >> onDragStarted [
 
 { #category : #'hooks - scrolling' }
 BlScrollbarElement >> onDragged: anEvent [
-	self isAttachedToScrollable
-		ifFalse: [ ^ self ].
-
-	dragPosition := dragPosition
-		ifNil: [ anEvent currentTarget position ].
-
-	self scrollTo: anEvent newPosition
+	self dragThumbTo: anEvent newPosition
 ]
 
 { #category : #'hooks - scrolling' }
@@ -172,6 +200,26 @@ BlScrollbarElement >> onScrolled: aScrollable [
 		ifFalse: [ ^ self ].
 
 	self updateScrollPosition
+]
+
+{ #category : #'private - event handling' }
+BlScrollbarElement >> onTrackDragStarted: anEvent [
+	(self acceptsTrackPress: anEvent) ifFalse: [ ^ self ].
+	self onDragStarted.
+	anEvent consumed: true
+]
+
+{ #category : #'private - event handling' }
+BlScrollbarElement >> onTrackDragged: anEvent [
+	anEvent gestureSource == self ifFalse: [ ^ self ].
+	self dragThumbTo: (self thumbPositionCenteredAt: anEvent localPosition).
+	anEvent consumed: true
+]
+
+{ #category : #'private - event handling' }
+BlScrollbarElement >> onTrackMouseDown: anEvent [
+	(self acceptsTrackPress: anEvent)
+		ifTrue: [ self scrollTo: (self thumbPositionCenteredAt: anEvent localPosition) ]
 ]
 
 { #category : #'private - thumb' }
@@ -213,6 +261,12 @@ BlScrollbarElement >> thumb: anElement [
 	
 	thumb := anElement.
 	self registerThumb: thumb
+]
+
+{ #category : #private }
+BlScrollbarElement >> thumbPositionCenteredAt: aPoint [
+	^ pullHandler
+		computePullDelta: (aPoint - (thumb extent / 2) min: self extent - thumb extent max: 0 @ 0)
 ]
 
 { #category : #'api - scrollbar' }
