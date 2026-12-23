@@ -6,15 +6,15 @@ Class {
 		'thumb',
 		'minimumSize',
 		'dragPosition',
-		'pullHandler',
-		'pullStartHandler',
-		'pullEndHandler',
-		'pullDragHandler',
 		'track',
 		'scrollHandler',
 		'alwaysVisible',
 		'extentHandler',
-		'trackClickHandlers'
+		'dragHandlers',
+		'trackPressHandler',
+		'dragSource',
+		'dragStartPointer',
+		'dragStartThumbPosition'
 	],
 	#category : #'BlocPac-Scrollable-Core'
 }
@@ -22,7 +22,8 @@ Class {
 { #category : #'private - event handling' }
 BlScrollbarElement >> acceptsTrackPress: anEvent [
 	| target |
-	(self isAttachedToScrollable and: [ anEvent primaryButtonPressed ])
+	(trackPressHandler notNil
+		and: [ self isAttachedToScrollable and: [ anEvent primaryButtonPressed ] ])
 		ifFalse: [ ^ false ].
 	target := anEvent target.
 	^ target == self or: [ target == track or: [ target hasParent: track ] ]
@@ -46,6 +47,11 @@ BlScrollbarElement >> beAlwaysVisible [
 	alwaysVisible := true
 ]
 
+{ #category : #private }
+BlScrollbarElement >> clampedThumbPosition: aPoint [
+	^ aPoint * self scrollAxis min: self extent - thumb extent max: 0 @ 0
+]
+
 { #category : #'private - scrolling' }
 BlScrollbarElement >> computeScrollDeltaFrom: anOldDragPosition to: aNewDragPosition offset: aScrollOffset range: aScrollRange length: aScrollbarLength [
 	| aPercentage scrollingBy |
@@ -63,11 +69,6 @@ BlScrollbarElement >> computeScrollDeltaFrom: anOldDragPosition to: aNewDragPosi
 		ifTrue: [ ^ 0 ].
 	
 	^ scrollingBy
-]
-
-{ #category : #initialization }
-BlScrollbarElement >> defaultPullHandler [
-	^ self subclassResponsibility
 ]
 
 { #category : #initialization }
@@ -106,11 +107,11 @@ BlScrollbarElement >> detachFrom: aTBlScrollable [
 
 { #category : #'api - scrollbar' }
 BlScrollbarElement >> disableClickToScroll [
-	"Disable an ability of scrolling by clicking on a scrollbar.
-	In some applications, such as pager, it may be desirable to have a logical
-	scrolling rather than pixel based."
+	"Disable scrolling by pressing or dragging the track. The thumb is still draggable."
 
-	trackClickHandlers do: [ :aHandler | self removeEventHandler: aHandler ].
+	trackPressHandler
+		ifNotNil: [ self removeEventHandler: trackPressHandler.
+			trackPressHandler := nil ].
 	self preventMouseEvents
 ]
 
@@ -134,44 +135,51 @@ BlScrollbarElement >> forwardMouseWheelEvent: anEvent [
 { #category : #initialization }
 BlScrollbarElement >> initialize [
 	super initialize.
-
 	self layout: BlFrameLayout new.
-
 	minimumSize := 0.05.
 	alwaysVisible := false.
+	self initializeScrollHandlers.
+	self initializeDragHandlers.
+	self track: self defaultTrack.
+	self thumb: self defaultThumb
+]
 
+{ #category : #initialization }
+BlScrollbarElement >> initializeDragHandlers [
+	dragHandlers := {BlEventHandler
+				on: BlDragStartEvent
+				do: [ :anEvent | self onDragStartedBy: anEvent ].
+			BlEventHandler on: BlDragEvent do: [ :anEvent | self onDragMoved: anEvent ].
+			BlEventHandler
+				on: BlDragEndEvent
+				do: [ :anEvent | self onDragReleased: anEvent ]}.
+	dragHandlers do: [ :aHandler | self addEventHandler: aHandler ].
+	trackPressHandler := BlEventHandler
+			on: BlMouseDownEvent
+			do: [ :anEvent | self onTrackMouseDown: anEvent ].
+	self addEventHandler: trackPressHandler
+]
+
+{ #category : #initialization }
+BlScrollbarElement >> initializeScrollHandlers [
 	scrollHandler := BlEventHandler
 			on: BlElementScrolledEvent
 			do: [ :anEvent | self onScrolled: anEvent currentTarget ].
-
 	extentHandler := BlEventHandler
 			on: BlElementExtentChangedEvent
 			do: [ :anEvent | self onScrolled: anEvent currentTarget ].
-
-	pullHandler := self defaultPullHandler.
-	pullStartHandler := BlEventHandler
-			on: BlPullStartEvent
-			do: [ self onDragStarted ].
-	pullDragHandler := BlEventHandler
-			on: BlPullEvent
-			do: [ :anEvent | self onDragged: anEvent ].
-	pullEndHandler := BlEventHandler on: BlPullEndEvent do: [ self onDragEnded ].
-	trackClickHandlers := {BlEventHandler
-				on: BlMouseDownEvent
-				do: [ :anEvent | self onTrackMouseDown: anEvent ].
-			BlEventHandler
-				on: BlDragStartEvent
-				do: [ :anEvent | self onTrackDragStarted: anEvent ]}.
-	trackClickHandlers do: [ :aHandler | self addEventHandler: aHandler ].
 	self
-		when: BlDragEvent do: [ :anEvent | self onTrackDragged: anEvent ];
-		when: BlDragEndEvent
-			do: [ :anEvent | anEvent gestureSource == self ifTrue: [ self onDragEnded ] ];
 		when: BlMouseWheelEvent
-			do: [ :anEvent | self forwardMouseWheelEvent: anEvent ].
+		do: [ :anEvent | self forwardMouseWheelEvent: anEvent ]
+]
 
-	self track: self defaultTrack.
-	self thumb: self defaultThumb
+{ #category : #testing }
+BlScrollbarElement >> isActiveDragEvent: anEvent [
+	"A thumb's drag-end event also bubbles through the scrollbar."
+
+	^ dragSource notNil
+		and: [ anEvent gestureSource == dragSource
+				and: [ anEvent currentTarget == dragSource ] ]
 ]
 
 { #category : #'private - scrolling' }
@@ -181,7 +189,29 @@ BlScrollbarElement >> isAttachedToScrollable [
 
 { #category : #'event handling' }
 BlScrollbarElement >> onDragEnded [
+	dragSource := nil.
+	dragStartPointer := nil.
+	dragStartThumbPosition := nil.
 	dragPosition := nil
+]
+
+{ #category : #'event handling' }
+BlScrollbarElement >> onDragMoved: anEvent [
+	| aPointerPosition aThumbPosition |
+	(self isActiveDragEvent: anEvent) ifFalse: [ ^ self ].
+	aPointerPosition := self globalPointToLocal: anEvent position.
+	aThumbPosition := dragSource == thumb
+			ifTrue: [ | aDelta |
+				aDelta := aPointerPosition - (self globalPointToLocal: dragStartPointer).
+				self clampedThumbPosition: dragStartThumbPosition + aDelta rounded ]
+			ifFalse: [ self thumbPositionCenteredAt: aPointerPosition ].
+	self dragThumbTo: aThumbPosition.
+	anEvent consumed: true
+]
+
+{ #category : #'event handling' }
+BlScrollbarElement >> onDragReleased: anEvent [
+	(self isActiveDragEvent: anEvent) ifTrue: [ self onDragEnded ]
 ]
 
 { #category : #'event handling' }
@@ -189,9 +219,21 @@ BlScrollbarElement >> onDragStarted [
 	dragPosition := nil
 ]
 
-{ #category : #'hooks - scrolling' }
-BlScrollbarElement >> onDragged: anEvent [
-	self dragThumbTo: anEvent newPosition
+{ #category : #'event handling' }
+BlScrollbarElement >> onDragStartedBy: anEvent [
+	| aSource |
+	aSource := anEvent currentTarget.
+	(aSource == thumb
+		ifTrue: [ self isAttachedToScrollable and: [ anEvent primaryButtonPressed ] ]
+		ifFalse: [ aSource == self and: [ self acceptsTrackPress: anEvent ] ])
+		ifFalse: [ ^ self ].
+
+	self onDragStarted.
+	dragSource := aSource.
+	dragSource == thumb
+		ifTrue: [ dragStartPointer := anEvent position.
+			dragStartThumbPosition := thumb constraints position ].
+	anEvent consumed: true
 ]
 
 { #category : #'hooks - scrolling' }
@@ -203,20 +245,6 @@ BlScrollbarElement >> onScrolled: aScrollable [
 ]
 
 { #category : #'private - event handling' }
-BlScrollbarElement >> onTrackDragStarted: anEvent [
-	(self acceptsTrackPress: anEvent) ifFalse: [ ^ self ].
-	self onDragStarted.
-	anEvent consumed: true
-]
-
-{ #category : #'private - event handling' }
-BlScrollbarElement >> onTrackDragged: anEvent [
-	anEvent gestureSource == self ifFalse: [ ^ self ].
-	self dragThumbTo: (self thumbPositionCenteredAt: anEvent localPosition).
-	anEvent consumed: true
-]
-
-{ #category : #'private - event handling' }
 BlScrollbarElement >> onTrackMouseDown: anEvent [
 	(self acceptsTrackPress: anEvent)
 		ifTrue: [ self scrollTo: (self thumbPositionCenteredAt: anEvent localPosition) ]
@@ -224,17 +252,19 @@ BlScrollbarElement >> onTrackMouseDown: anEvent [
 
 { #category : #'private - thumb' }
 BlScrollbarElement >> registerThumb: anElement [
-	anElement addEventHandler: pullHandler.
-	anElement addEventHandler: pullStartHandler.
-	anElement addEventHandler: pullDragHandler.
-	anElement addEventHandler: pullEndHandler
+	dragHandlers do: [ :aHandler | anElement addEventHandler: aHandler ]
 ]
 
 { #category : #'api - scrollbar' }
 BlScrollbarElement >> releaseThumb [
-	"Stop handling the pull events of my thumb, so that the thumb can be reused by another scrollbar"
+	"Stop handling drags on my thumb so it can be reused by another scrollbar."
 
 	thumb ifNotNil: [ :aThumb | self unregisterThumb: aThumb ]
+]
+
+{ #category : #private }
+BlScrollbarElement >> scrollAxis [
+	^ self subclassResponsibility
 ]
 
 { #category : #'private - scrolling' }
@@ -265,8 +295,7 @@ BlScrollbarElement >> thumb: anElement [
 
 { #category : #private }
 BlScrollbarElement >> thumbPositionCenteredAt: aPoint [
-	^ pullHandler
-		computePullDelta: (aPoint - (thumb extent / 2) min: self extent - thumb extent max: 0 @ 0)
+	^ self clampedThumbPosition: aPoint - (thumb extent / 2)
 ]
 
 { #category : #'api - scrollbar' }
@@ -292,10 +321,7 @@ BlScrollbarElement >> track: anElement [
 
 { #category : #'private - thumb' }
 BlScrollbarElement >> unregisterThumb: anElement [
-	anElement removeEventHandler: pullHandler.
-	anElement removeEventHandler: pullStartHandler.
-	anElement removeEventHandler: pullDragHandler.
-	anElement removeEventHandler: pullEndHandler.
+	dragHandlers do: [ :aHandler | anElement removeEventHandler: aHandler ].
 	self onDragEnded
 ]
 

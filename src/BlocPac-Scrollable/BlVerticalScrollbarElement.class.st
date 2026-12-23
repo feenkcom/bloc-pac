@@ -15,11 +15,6 @@ BlVerticalScrollbarElement >> beginSeeking [
 ]
 
 { #category : #initialization }
-BlVerticalScrollbarElement >> defaultPullHandler [
-	^ BlPullHandler new beVertical
-]
-
-{ #category : #initialization }
 BlVerticalScrollbarElement >> defaultThumb [
 	^ BlElement new
 		width: 10;
@@ -82,6 +77,11 @@ BlVerticalScrollbarElement >> onDragEnded [
 BlVerticalScrollbarElement >> onDragStarted [
 	super onDragStarted.
 	self beginSeeking ifTrue: [ dragPosition := thumb position ]
+]
+
+{ #category : #private }
+BlVerticalScrollbarElement >> scrollAxis [
+	^ 0 @ 1
 ]
 
 { #category : #'private - scrolling' }
