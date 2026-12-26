@@ -1550,6 +1550,13 @@ BlInfiniteElement >> onScrollStateChanged: aScrollingState [
 	This method will always be invoked before firing events, but after the Layout responds to the scroll state change"
 ]
 
+{ #category : #hooks }
+BlInfiniteElement >> onScrollbarItemCountChanged [
+	"Refresh scrollbar metrics after the data source's count estimate changes."
+
+	self dispatchOnScrolled: 0 @ 0
+]
+
 { #category : #'deferred actions' }
 BlInfiniteElement >> postAnimationRunner [
 	"It is up to animation runner to decide if it needs to be poster or not"
