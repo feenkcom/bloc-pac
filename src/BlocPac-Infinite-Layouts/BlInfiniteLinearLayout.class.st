@@ -81,7 +81,7 @@ BlInfiniteLinearLayout >> beVertical [
 BlInfiniteLinearLayout >> beginScrollSeek [
 	| itemCount hiddenItems hiddenItemCount |
 	self endScrollSeek.
-	itemCount := self state itemCount.
+	itemCount := self scrollbarItemCount.
 	itemCount isZero ifTrue: [ ^ false ].
 	self computeScrollRange <= self computeScrollExtent ifTrue: [ ^ false ].
 	hiddenItems := self scrollbarHiddenItems.
@@ -251,7 +251,7 @@ BlInfiniteLinearLayout >> computeScrollExtent [
 	pixelExtent := pixelRange min: (orientation totalSpace max: 0.0).
 	^ smoothScrollbarEnabled
 		ifTrue: [ pixelExtent ]
-		ifFalse: [ pixelExtent / pixelRange * self state itemCount ]
+		ifFalse: [ pixelExtent / pixelRange * self scrollbarItemCount ]
 ]
 
 { #category : #'private - scrolling' }
@@ -272,7 +272,7 @@ BlInfiniteLinearLayout >> computeScrollRange [
 	self hasChildren ifFalse: [ ^ 0 ].
 	^ smoothScrollbarEnabled
 		ifTrue: [ self scrollbarEstimatedRangeInPixels ]
-		ifFalse: [ self state itemCount ]
+		ifFalse: [ self scrollbarItemCount ]
 ]
 
 { #category : #scrolling }
@@ -1412,7 +1412,7 @@ BlInfiniteLinearLayout >> scrollVerticallyBy: aNumber [
 { #category : #private }
 BlInfiniteLinearLayout >> scrollbarContentFitsFrom: firstChild to: lastChild [
 	| itemCount firstPosition lastPosition |
-	itemCount := self state itemCount.
+	itemCount := self scrollbarItemCount.
 	firstPosition := shouldReverseLayout ifTrue: [ itemCount ] ifFalse: [ 1 ].
 	lastPosition := shouldReverseLayout ifTrue: [ 1 ] ifFalse: [ itemCount ].
 	^ (self childPositionOf: firstChild) = firstPosition
@@ -1426,7 +1426,7 @@ BlInfiniteLinearLayout >> scrollbarEstimatedRangeInPixels [
 	| layoutStateForEstimate itemCount firstChild lastChild availableSpace cachedItemExtent cachedRange itemExtent |
 	self hasChildren ifFalse: [ ^ 0.0 ].
 	layoutStateForEstimate := self state.
-	itemCount := layoutStateForEstimate itemCount.
+	itemCount := self scrollbarItemCount.
 	itemCount isZero ifTrue: [ ^ 0.0 ].
 	firstChild := self childClosestToStart.
 	lastChild := self childClosestToEnd.
@@ -1475,7 +1475,7 @@ BlInfiniteLinearLayout >> scrollbarHiddenItems [
 	(firstChild isNil or: [ lastChild isNil ]) ifTrue: [ ^ 0.0 @ 0.0 ].
 	firstPosition := self childPositionOf: firstChild.
 	lastPosition := self childPositionOf: lastChild.
-	itemCount := self state itemCount.
+	itemCount := self scrollbarItemCount.
 	before := shouldReverseLayout
 			ifTrue: [ itemCount - firstPosition ]
 			ifFalse: [ firstPosition - 1 ].
@@ -1489,6 +1489,14 @@ BlInfiniteLinearLayout >> scrollbarHiddenItems [
 	^ ((before max: 0)
 		+ (self scrollbarFractionOf: firstChild clippedBy: clippedStart))
 		@ ((after max: 0) + (self scrollbarFractionOf: lastChild clippedBy: clippedEnd))
+]
+
+{ #category : #'private - scrolling' }
+BlInfiniteLinearLayout >> scrollbarItemCount [
+	| layoutItemCount |
+	layoutItemCount := self state itemCount.
+	self state isPreLayout ifTrue: [ ^ layoutItemCount ].
+	^ layoutItemCount max: infiniteElement dataSource scrollbarItemCount
 ]
 
 { #category : #private }
@@ -1520,7 +1528,9 @@ BlInfiniteLinearLayout >> seekToFraction: aFraction [
 		ifTrue: [ ^ infiniteElement scrollToPosition: currentItemCount offset: 0 ].
 	itemOffset := fraction * seekDistance / seekItemExtent.
 	precedingItems := itemOffset floor.
-	itemPosition := precedingItems + 1 min: currentItemCount.
+	precedingItems >= currentItemCount
+		ifTrue: [ ^ infiniteElement scrollToPosition: currentItemCount offset: 0 ].
+	itemPosition := precedingItems + 1.
 	target := self childAtPosition: itemPosition.
 	itemExtent := target
 			ifNil: [ seekItemExtent ]
