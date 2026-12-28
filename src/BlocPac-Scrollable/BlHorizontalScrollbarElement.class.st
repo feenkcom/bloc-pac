@@ -5,11 +5,6 @@ Class {
 }
 
 { #category : #initialization }
-BlHorizontalScrollbarElement >> defaultPullHandler [
-	^ BlPullHandler new beHorizontal
-]
-
-{ #category : #initialization }
 BlHorizontalScrollbarElement >> defaultThumb [
 	^ BlElement new
 		height: 8;
@@ -39,6 +34,11 @@ BlHorizontalScrollbarElement >> initialize [
 	self constraintsDo: [ :c |
 		c vertical fitContent.
 		c horizontal matchParent ]
+]
+
+{ #category : #private }
+BlHorizontalScrollbarElement >> scrollAxis [
+	^ 1 @ 0
 ]
 
 { #category : #'private - scrolling' }

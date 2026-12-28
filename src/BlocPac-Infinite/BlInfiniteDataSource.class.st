@@ -278,3 +278,11 @@ BlInfiniteDataSource >> onElementRecycled: anElementHolder [
 	attached to the parent InfiniteElement. If an item element has large or expensive data
 	bound to it such as large bitmaps, this may be a good place to release those resources"
 ]
+
+{ #category : #accessing }
+BlInfiniteDataSource >> scrollbarItemCount [
+	"Return the total used to estimate scrollbar metrics. Streaming data sources can know this total before they can supply every item."
+
+	<return: #Number>
+	^ self itemCount
+]

@@ -17,6 +17,13 @@ TBlScrollable >> awakenScrollBars [
 	^ false
 ]
 
+{ #category : #scrolling }
+TBlScrollable >> beginScrollSeek [
+	"Answer whether this scrollable can seek to a fraction of its scroll range for this drag."
+
+	^ false
+]
+
 { #category : #'api - scrolling testing' }
 TBlScrollable >> canScrollHorizontally [
 	"Return true if I can scroll the current contents horizontally, false otherwise"

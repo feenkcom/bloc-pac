@@ -194,6 +194,11 @@ BlInfiniteLayout >> baseline [
 	^ -1
 ]
 
+{ #category : #scrolling }
+BlInfiniteLayout >> beginScrollSeek [
+	^ false
+]
+
 { #category : #'children - geometry' }
 BlInfiniteLayout >> bottomDecorationHeight: anElement [
 	"Returns the total width of item decorations applied to child's bottom"
@@ -290,6 +295,12 @@ BlInfiniteLayout >> canScrollVertically [
 	<return: #Boolean>
 
 	^ false
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> cancelPositionReveal [
+	(smoothScroller isKindOf: BlInfinitePositionRevealScroller)
+		ifTrue: [ infiniteElement stopScroll ]
 ]
 
 { #category : #'children - accessing' }
@@ -565,6 +576,11 @@ BlInfiniteLayout >> endAnimation: anElementHolder [
 	
 	infiniteElement itemAnimator supportsAnimations
 		ifTrue: [ infiniteElement itemAnimator endAnimation: anElementHolder ]
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> endScrollSeek [
+	
 ]
 
 { #category : #initialization }
@@ -1041,6 +1057,11 @@ BlInfiniteLayout >> onSmoothScrollerStopped: aSmoothScroller [
 		ifTrue: [ smoothScroller := nil ]
 ]
 
+{ #category : #hooks }
+BlInfiniteLayout >> onViewportExtentChanged [
+	
+]
+
 { #category : #geometry }
 BlInfiniteLayout >> paddingBottom [
 	"Return bottom padding of an infinite element"
@@ -1223,6 +1244,14 @@ BlInfiniteLayout >> requestedSimpleAnimations: aBoolean [
 	requestedSimpleAnimations := aBoolean
 ]
 
+{ #category : #scrolling }
+BlInfiniteLayout >> revealPosition: aPosition smooth: shouldAnimate [
+	self
+		scrollToPosition: aPosition
+		snap: BlInfiniteSnapStrategy any
+		smooth: shouldAnimate
+]
+
 { #category : #'children - accessing' }
 BlInfiniteLayout >> reverseChildrenDo: aBlock [
 
@@ -1281,12 +1310,22 @@ BlInfiniteLayout >> scrollToPosition: aPositionInDataSource [
 ]
 
 { #category : #scrolling }
+BlInfiniteLayout >> scrollToPosition: aPosition snap: aSnapStrategy smooth: shouldAnimate [
+	self subclassResponsibility
+]
+
+{ #category : #scrolling }
 BlInfiniteLayout >> scrollVerticallyBy: aNumber [
 	"Scroll vertically by aNumber and return the distance traveled.
 	The default implementation does nothing and returns 0."
 	<return: #Number>
 
 	^ 0
+]
+
+{ #category : #scrolling }
+BlInfiniteLayout >> seekToFraction: aFraction [
+	
 ]
 
 { #category : #testing }

@@ -36,11 +36,12 @@ BlInfiniteElementDataSourceObserver >> initializeWith: anInfiniteElement [
 { #category : #'event handling' }
 BlInfiniteElementDataSourceObserver >> onChanged: anEvent [
 	self assertNotInLayoutOrScroll.
-	
+	infiniteElement cancelPositionReveal.
+
 	BlInfiniteDataSourceChangedSignal new
 		infiniteElement: infiniteElement;
 		emit.
-	
+
 	infiniteElement state structureChanged: true.
 	infiniteElement setDataSourceChangedAfterLayout.
 
@@ -84,40 +85,40 @@ BlInfiniteElementDataSourceObserver >> onItemsEvent: anEvent [
 BlInfiniteElementDataSourceObserver >> onItemsInserted: anEvent [
 	| needsUpdate |
 	self assertNotInLayoutOrScroll.
-	
-	needsUpdate := infiniteElement dataSourceManager
-		onItemRangeInserted: anEvent position
-		itemCount: anEvent itemCount.
+	infiniteElement cancelPositionReveal.
 
-	needsUpdate
-		ifTrue: [ self triggerUpdateProcessor ]
+	needsUpdate := infiniteElement dataSourceManager
+			onItemRangeInserted: anEvent position
+			itemCount: anEvent itemCount.
+
+	needsUpdate ifTrue: [ self triggerUpdateProcessor ]
 ]
 
 { #category : #'event handling' }
 BlInfiniteElementDataSourceObserver >> onItemsMoved: anEvent [
 	| needsUpdate |
 	self assertNotInLayoutOrScroll.
-	
-	needsUpdate := infiniteElement dataSourceManager
-		onItemRangeMoved: anEvent from
-		to: anEvent to
-		itemCount: 1.
+	infiniteElement cancelPositionReveal.
 
-	needsUpdate
-		ifTrue: [ self triggerUpdateProcessor ]
+	needsUpdate := infiniteElement dataSourceManager
+			onItemRangeMoved: anEvent from
+			to: anEvent to
+			itemCount: 1.
+
+	needsUpdate ifTrue: [ self triggerUpdateProcessor ]
 ]
 
 { #category : #'event handling' }
 BlInfiniteElementDataSourceObserver >> onItemsRemoved: anEvent [
 	| needsUpdate |
 	self assertNotInLayoutOrScroll.
-	
-	needsUpdate := infiniteElement dataSourceManager
-		onItemRangeRemoved: anEvent position
-		itemCount: anEvent itemCount.
+	infiniteElement cancelPositionReveal.
 
-	needsUpdate
-		ifTrue: [ self triggerUpdateProcessor ]
+	needsUpdate := infiniteElement dataSourceManager
+			onItemRangeRemoved: anEvent position
+			itemCount: anEvent itemCount.
+
+	needsUpdate ifTrue: [ self triggerUpdateProcessor ]
 ]
 
 { #category : #private }
