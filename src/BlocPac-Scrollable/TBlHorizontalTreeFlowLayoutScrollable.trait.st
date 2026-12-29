@@ -53,26 +53,27 @@ TBlHorizontalTreeFlowLayoutScrollable >> computeHorizontalScrollRange [
 
 { #category : #'api - scrolling thumb' }
 TBlHorizontalTreeFlowLayoutScrollable >> onLayout: aBounds context: aBlElementBoundsUpdater [
-	| aPreviousMinPosition aCurrentMinPosition |
+	| aParentNode aMinChild aPreviousGeometry aCurrentGeometry |
+	aParentNode := self userData at: #layoutNode ifAbsent: [ nil ].
 	super onLayout: aBounds context: aBlElementBoundsUpdater.
+	aParentNode ifNil: [ ^ self ].
 
-	aCurrentMinPosition := self userData
-			at: #layoutNode
-			ifPresent: [ :aParentNode | 
-				| aMinChild |
-				aMinChild := aParentNode children
-						detectMin: [ :eachChildNode | eachChildNode position x ].
-				aMinChild ifNotNil: [ aMinChild position x ] ]
-			ifAbsent: [ ^ self ].
+	aMinChild := aParentNode children
+			detectMin: [ :each | each element position x ].
+	aMinChild
+		ifNil: [ self userData removeKey: #previousHorizontalScrollGeometry ifAbsent: [  ].
+			^ self ].
 
-	aPreviousMinPosition := self userData
-			at: #previousMinPosition
+	aCurrentGeometry := {aMinChild element position x.
+			self computeHorizontalScrollRange}.
+	aPreviousGeometry := self userData
+			at: #previousHorizontalScrollGeometry
 			ifAbsent: [ nil ].
+	self userData at: #previousHorizontalScrollGeometry put: aCurrentGeometry.
+	(aPreviousGeometry isNil or: [ aCurrentGeometry = aPreviousGeometry ])
+		ifTrue: [ ^ self ].
 
-	self userData at: #previousMinPosition put: aCurrentMinPosition.
-	aPreviousMinPosition ifNil: [ ^ self ].
-
-	self dispatchOnScrolled: aCurrentMinPosition - aPreviousMinPosition
+	self dispatchOnScrolled: (aPreviousGeometry first - aCurrentGeometry first) @ 0
 ]
 
 { #category : #'api - scrolling' }
