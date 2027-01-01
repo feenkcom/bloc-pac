@@ -67,28 +67,26 @@ BlHorizontalScrollbarElement >> scrollTo: aPoint [
 { #category : #'private - scrolling' }
 BlHorizontalScrollbarElement >> updateScrollPosition [
 	| horizontalContentLength horizontalScrollOffset horizontalScrollExtent realThumbWeight thumbLeft x |
-	
 	horizontalContentLength := scrollable computeHorizontalScrollRange.
-	
-	horizontalContentLength isZero
-		ifTrue: [ ^ self ].
-	
-	horizontalScrollOffset := scrollable computeHorizontalScrollOffset.
+
 	horizontalScrollExtent := scrollable computeHorizontalScrollExtent.
-	
-	alwaysVisible ifFalse: [ 
-		horizontalContentLength <= horizontalScrollExtent 
-			ifTrue: [ self visibility: BlVisibility hidden]
-			ifFalse: [ self visibility: BlVisibility visible] ].
-	
+
+	alwaysVisible
+		ifFalse: [ horizontalContentLength <= horizontalScrollExtent
+				ifTrue: [ self visibility: BlVisibility hidden ]
+				ifFalse: [ self visibility: BlVisibility visible ] ].
+
+	horizontalContentLength isZero ifTrue: [ ^ self ].
+	horizontalScrollOffset := scrollable computeHorizontalScrollOffset.
 	realThumbWeight := (horizontalScrollExtent / horizontalContentLength) asFloat.
 	thumbLeft := (horizontalScrollOffset / horizontalContentLength) asFloat.
-	
+
 	x := self width * thumbLeft.
-	thumb constraintsDo: [ :c | 
-		c horizontal matchParent.
-		c frame horizontal
-			alignLeftAt: thumbLeft;
-			weight: realThumbWeight ].
-	thumb relocate: x@0.
+	thumb
+		constraintsDo: [ :c | 
+			c horizontal matchParent.
+			c frame horizontal
+				alignLeftAt: thumbLeft;
+				weight: realThumbWeight ].
+	thumb relocate: x @ 0
 ]

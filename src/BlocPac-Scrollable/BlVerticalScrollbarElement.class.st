@@ -134,8 +134,6 @@ BlVerticalScrollbarElement >> updateScrollPosition [
 	isSeeking ifTrue: [ ^ self ].
 	(scrollable height closeTo: 0.0 precision: 0.1) ifTrue: [ ^ self ].
 	verticalContentLength := scrollable computeVerticalScrollRange.
-	verticalContentLength isZero ifTrue: [ ^ self ].
-	verticalScrollOffset := scrollable computeVerticalScrollOffset.
 	verticalScrollExtent := scrollable computeVerticalScrollExtent.
 	scrollDistance := verticalContentLength - verticalScrollExtent.
 	alwaysVisible
@@ -143,6 +141,8 @@ BlVerticalScrollbarElement >> updateScrollPosition [
 				visibility: (scrollDistance > 0
 						ifTrue: [ BlVisibility visible ]
 						ifFalse: [ BlVisibility hidden ]) ].
+	verticalContentLength isZero ifTrue: [ ^ self ].
+	verticalScrollOffset := scrollable computeVerticalScrollOffset.
 	realThumbWeight := ((verticalScrollExtent / verticalContentLength) asFloat
 			max: minimumSize) min: 1.0.
 	thumbTop := scrollDistance > 0
